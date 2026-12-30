@@ -48,6 +48,10 @@ audio{width:100%;margin-bottom:12px}
 .say{line-height:2.1;padding-top:6px}
 .ik{position:relative;color:var(--warn);border-bottom:3px solid var(--warn)}
 .ik::before{content:attr(data-ik);position:absolute;left:50%;bottom:calc(100% - 7px);transform:translateX(-50%);font-size:13px;line-height:1;font-weight:700;white-space:nowrap}
+.w{display:inline;min-height:0;padding:0;border:0;border-radius:4px;font:inherit;text-align:inherit}
+.w[aria-pressed=true]{box-shadow:none;background:var(--line);font-weight:inherit}
+.pick{border:1px solid var(--main);border-radius:8px;padding:12px;margin:0 0 12px}.pick p{margin:0 0 8px}.pick .row{margin:0}
+details{margin:0 0 12px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--main);font-weight:600}summary::before{content:'▸';margin-right:8px}details[open] summary::before{content:'▾'}
 .guide{list-style:none;margin:0 0 12px;padding:0;font-size:15px}.guide b{color:var(--warn)}
 mark{background:none;color:var(--warn);font-weight:700;text-decoration:underline}
 </style>
@@ -80,7 +84,7 @@ var SETS=[
 ['Я хочу́ поблагодари́ть вас за по́{1}мощь.','도와주셔서 감사하다는 말씀을 드리고 싶어요.','поблагодари́ть + 대격(누구에게) + за + 대격(무엇에 대해)이에요.'],
 ['Он скуча́л по свое́й де́{1}вушке.','그는 여자친구를 그리워했어요.','скуча́ть по + 여격이에요. 대격을 쓰지 않아요.'],
 ['Помоги́{2}те мне, пожа́луйста. В но́мере не рабо́тает интерне́{1}т.','도와주세요. 방에 인터넷이 안 돼요.','помо́чь + 여격이라서 мне예요. в но́мере는 붙여 읽어요.'],
-['Дава́й погуля́ем ве́{3}чером, у меня́ есть немно́го вре́{1}мени.','저녁에 산책하자, 나 시간이 조금 있어.','немно́го + 생격이라서 вре́мени예요.']]],
+['Дава́й погуля́ем ве́{3}чером — у меня́ есть немно́го вре́{1}мени.','저녁에 산책하자, 나 시간이 조금 있어.','немно́го + 생격이라서 вре́мени예요.']]],
 ['표현 2','시간 표현과 발음',[
 ['Я зако́нчу рабо́ту че́рез де́сять мину́{1}т.','저는 10분 뒤에 일을 끝낼 거예요.','че́рез + 대격은 "~ 뒤에"예요.'],
 ['Она́ прочита́ла э́ту кни́гу за два дня́{1}.','그녀는 이 책을 이틀 만에 다 읽었어요.','за + 대격은 "~ 만에"예요. 걸린 시간을 말해요.'],
@@ -103,16 +107,165 @@ var SETS=[
 ['К сожале́{3}нию, врач сего́дня не принима́{1}ет.','안타깝지만 오늘은 의사 선생님이 진료하지 않으세요.','принима́ть는 여기서 "진료하다"예요.'],
 ['Вы не ска́{3}жете, как дойти́ до метро́?','지하철역까지 어떻게 가는지 알려 주시겠어요?','дойти́ до + 생격이에요. Вы не ска́жете로 물으면 공손해요.']]]
 ].map(function(x,n){return {name:x[0],note:x[1],list:x[2].map(function(a,i){
-  return {id:'T'+(n+1)+'-'+(i+1),show:a[0],text:a[0].replace(/\u0301|\{\d\}/g,''),ko:a[1],tip:a[2]}})}});
+  return {id:'T'+(n+1)+'-'+(i+1),key:(n+1)+'-'+(i+1),show:a[0],text:a[0].replace(/\u0301|\{\d\}/g,''),ko:a[1],tip:a[2]}})}});
 var SAYS=[],ALL=SETS.reduce(function(a,x){return a.concat(x.list)},[]);
 /* 억양(ИК): 화살표와 읽는 법 */
 var IK={1:['↘','평서문. 표시한 글자에서 소리를 내려요.'],2:['↘','의문사 질문, 부탁, 부르는 말. 표시한 글자를 힘주어 읽고 바로 내려요.'],
   3:['↗','네·아니요로 답하는 질문이나 문장 중간. 표시한 글자에서 확 올려요.'],4:['↘↗','"너는?"처럼 되묻는 말. 낮췄다가 끝까지 올려요.'],
   5:['↗','감탄. 첫 표시에서 올리고 두 번째 표시에서 내려요.']};
 
+/* 문법 설명: [제목, 설명]. 문장 순서는 "묶음-번호" */
+var GRAM={
+'1-1':['여성 명사의 대격','-ая는 -ую로, -а는 -у로 바뀌어요. 남성 사물 명사는 그대로예요: люблю́ холо́дный чай.'],
+'1-3':['за + 대격: 고마움과 사과의 이유','спаси́бо за сове́т(조언 고마워요), извини́те за опозда́ние(늦어서 죄송해요)도 같은 모양이에요.'],
+'1-4':['скуча́ть по + 여격','скуча́ю по до́му(집이 그리워요), по семье́(가족이 그리워요)처럼 써요.'],
+'1-5':['명령문의 상','한 번 해 달라는 구체적인 부탁은 완료상(помоги́те), 편하게 권하는 말은 불완료상(заходи́те)을 자주 써요.'],
+'1-6':['дава́й: ~하자','한 번 할 일은 дава́й + 완료상 "우리" 형태(погуля́ем), 계속할 일은 дава́й + 불완료상 원형이에요: дава́й говори́ть по-ру́сски.'],
+'2-1':['че́рез와 за','че́рез час는 "한 시간 뒤에", за час는 "한 시간 만에", 그냥 час는 "한 시간 동안"이에요.'],
+'2-2':['за + 시간과 상','다 끝낸 데 걸린 시간은 완료상 + за예요. 계속한 시간은 불완료상에 за 없이 써요: Она́ чита́ла кни́гу два дня.'],
+'2-3':['숫자의 격 변화','пять → пяти́, семь → семи́, во́семь → восьми́, де́сять → десяти́. "6시까지"는 до шести́예요.'],
+'2-5':['지난해, 지난달, 지난주','в про́шлом году́, в про́шлом ме́сяце는 в를 쓰고, на про́шлой неде́ле는 на를 써요.'],
+'2-6':['ра́зве와 неуже́ли','둘 다 놀랐을 때 써요. неуже́ли가 더 강하고 "정말로?"에 가까워요.'],
+'3-1':['출발하는 곳: с와 из','на를 쓰는 장소는 с(с вокза́ла), в를 쓰는 장소는 из(из го́рода)로 바뀌어요.'],
+'3-2':['нача́ть와 нача́ться','행사가 시작되면 -ся가 붙고, 사람이 시작하면 붙지 않아요: Мы начнём уро́к.'],
+'3-3':['주어 없는 날씨 문장','현재는 па́смурно만 쓰고, 과거에는 бы́ло, 미래에는 бу́дет를 붙여요.'],
+'3-4':['закры́т: 닫혀 있다','주어에 맞춰 закры́т, закры́та, закры́то, закры́ты로 바뀌어요. 반대말은 откры́т이에요.'],
+'3-5':['주어 없이 "그들이" 형태','누가 했는지 중요하지 않을 때 동사를 복수로 써요. 안내에 자주 나와요: Мне сказа́ли(누가 나에게 말해 줬어요).'],
+'3-6':['е́сли와 е́сли бы','있을 법한 일은 е́сли, 사실과 다른 가정은 е́сли бы + 과거형이에요: Е́сли бы я знал...'],
+'4-1':['완료상으로 결과 묻기','купи́л은 "샀어?(지금 표가 있어?)"를 물어요. покупа́л은 사 본 적이 있는지를 물어요.'],
+'4-2':['몇 시에','대답은 в + 대격이에요: в час, в два часа́, в пять часо́в.'],
+'4-3':['бы: ~할 텐데','бы 뒤에 올 과거형 동사가 생략된 말이에요. "기꺼이 갔을 텐데"라는 느낌이에요.'],
+'4-4':['е́хать와 е́здить','지금 한 방향으로 가면 е́хать, 반복해서 다니면 е́здить예요: Я ка́ждый день е́зжу на метро́.'],
+'4-6':['дойти́와 дое́хать','걸어서 가면 дойти́, 타고 가면 дое́хать예요: Как дое́хать до це́нтра?']
+};
+/* 문장 속 단어: 글자 모양|기본형|뜻. 앞에 "묶음-번호:"가 있으면 그 문장에서만 쓴다 */
+var DICT={};
+`я|я|나
+мне|я|나 (여격 мне)
+предпочитаю|предпочита́ть|(+ 대격) 더 좋아하다
+холодную|холо́дный|추운, 차가운
+погоду|пого́да|날씨
+погода|пого́да|날씨
+какая|како́й|어떤, 얼마나 ~한
+сегодня|сего́дня|오늘
+хорошая|хоро́ший|좋은
+хочу|хоте́ть|원하다, ~하고 싶다
+поблагодарить|поблагодари́ть|(대격 + за + 대격) ~에게 ~을 고마워하다
+вас|вы|당신, 여러분
+за|за|(+ 대격) ~에 대해, ~ 때문에
+2-2:за|за|(+ 대격) ~ 만에
+помощь|по́мощь|도움
+он|он|그
+скучал|скуча́ть|(по + 여격) 그리워하다
+по|по|(+ 여격) ~을 따라, ~에 대해
+3-4:по|по|(+ 여격 복수) ~마다
+3-6:по|по телефо́ну|전화로
+телефону|по телефо́ну|전화로
+своей|свой|자기의
+девушке|де́вушка|젊은 여자, 여자친구
+помогите|помо́чь|(+ 여격) 도와주다
+пожалуйста|пожа́луйста|부탁합니다, 천만에요
+в|в|(+ 전치격) ~에서, ~에
+3-2:в|в|(+ 대격) ~시에
+номере|но́мер|호텔 방, 번호
+не|не|~하지 않다
+работает|рабо́тать|일하다, 작동하다, 영업하다
+работаю|рабо́тать|일하다, 작동하다, 영업하다
+интернет|интерне́т|인터넷
+давай|дава́й|~하자
+погуляем|погуля́ть|잠깐 산책하다
+вечером|ве́чером|저녁에
+1-6:у|у меня́ есть|나에게 ~이 있다
+меня|у меня́ есть|나에게 ~이 있다
+1-6:есть|у меня́ есть|나에게 ~이 있다
+3-6:у|у вас есть|당신에게 ~이 있다
+3-6:вас|у вас есть|당신에게 ~이 있다
+3-6:есть|у вас есть|당신에게 ~이 있다
+немного|немно́го|(+ 생격) 조금
+времени|вре́мя|시간 (생격 времени)
+закончу|зако́нчить|끝내다
+работу|рабо́та|일, 직장
+через|че́рез|(+ 대격) ~ 뒤에
+десять|де́сять|열, 10
+минут|мину́та|분
+она|она́|그녀
+прочитала|прочита́ть|다 읽다
+эту|э́тот|이 ~
+книгу|кни́га|책
+два|два|둘, 2
+дня|день|날, 하루
+библиотека|библиоте́ка|도서관
+до|до|(+ 생격) ~까지
+восьми|во́семь|여덟, 8
+часов|час|시, 시간
+где|где|어디에
+находится|находи́ться|~에 있다, 위치하다
+ваш|ваш|당신의
+отель|оте́ль|호텔
+прошлом|про́шлый|지난
+году|год|해, 년
+жила|жить|살다
+москве|Москва́|모스크바
+разве|ра́зве|설마 ~인가?
+ты|ты|너
+знал|знать|알다
+об|о|(+ 전치격) ~에 대해 (모음 앞에서 об)
+этом|э́то|이것
+уважаемые|уважа́емый|존경하는 (격식 있게 부르는 말)
+пассажиры|пассажи́р|승객
+поезд|по́езд|기차
+отправляется|отправля́ться|출발하다
+с|с|(+ 생격) ~에서, ~부터
+третьей|тре́тий|세 번째의
+платформы|платфо́рма|승강장
+экскурсия|экску́рсия|견학, 답사
+начнётся|нача́ться|시작되다
+утра|у́тро|아침, (시각 뒤에서) 오전
+завтра|за́втра|내일
+будет|быть|있다, ~이다 (미래 будет)
+пасмурно|па́смурно|날씨가 흐리다
+но|но|그러나
+без|без|(+ 생격) ~ 없이
+дождя|дождь|비
+музей|музе́й|박물관
+закрыт|закры́тый|닫힌 (짧은 형태 закрыт)
+понедельникам|понеде́льник|월요일
+концерт|конце́рт|공연, 콘서트
+перенесли|перенести́|옮기다, 미루다
+на|на|(+ 대격) ~로
+4-4:на|на метро́|지하철로
+метро|метро́|지하철
+следующую|сле́дующий|다음의
+пятницу|пя́тница|금요일
+если|е́сли|만약 ~라면
+вопросы|вопро́с|질문
+позвоните|позвони́ть|(+ 여격) 전화하다
+нам|мы|우리 (여격 нам)
+уже|уже́|이미, 벌써
+купил|купи́ть|사다
+билеты|биле́т|표
+во|во ско́лько|몇 시에
+сколько|во ско́лько|몇 시에
+мы|мы|우리
+встречаемся|встреча́ться|만나다
+бы|бы|~할 텐데 (가정이나 공손한 말)
+4-3:с|с удово́льствием|기꺼이
+удовольствием|с удово́льствием|기꺼이
+еду|е́хать|타고 가다
+а|а|그런데, 그러면
+к|к сожале́нию|안타깝게도
+сожалению|к сожале́нию|안타깝게도
+врач|врач|의사
+принимает|принима́ть|받다, 진료하다
+вы|вы|당신, 여러분
+скажете|сказа́ть|말하다
+как|как|어떻게
+дойти|дойти́|(до + 생격) 걸어서 가닿다`.split('\n').forEach(function(l){var a=l.split('|');DICT[a[0]]={show:a[1],mean:a[2]}});
+
 /* ── 저장 ── */
-var KEY='ru-cards-practice-v1', S={limit:5,prog:{},log:[]}, saveOk=true;
+var KEY='ru-cards-practice-v1', S={limit:5,prog:{},log:[],mine:[]}, saveOk=true;
 try{var old=JSON.parse(localStorage.getItem(KEY)); if(old&&old.prog&&old.log)S=old}catch(e){}
+if(!S.mine)S.mine=[]; // 따라 말하기에서 고른 단어
 function pickSet(n){S.set=SETS[n]?n:0;SAYS=SETS[S.set].list}
 pickSet(S.set);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch(e){saveOk=false}}
@@ -132,7 +285,7 @@ function nextProg(p,g){
 }
 function dueCards(){
   var t=day();
-  return CARDS.filter(function(c){var p=S.prog[c.id];return !p||(!p.done&&p.due<=t)})
+  return S.mine.concat(CARDS).filter(function(c){var p=S.prog[c.id];return !p||(!p.done&&p.due<=t)})
     .sort(function(a,b){var x=(S.prog[a.id]||{}).due||'9',y=(S.prog[b.id]||{}).due||'9';return x<y?-1:x>y?1:0});
 }
 function doneToday(kind){var t=day(),m={};S.log.forEach(function(l){if(l.k===kind&&day(0,l.t)===t)m[l.id]=1});return Object.keys(m).length}
@@ -156,8 +309,8 @@ var entered=false;
 function top(title){return h('div',{class:'top'},btn('← 처음으로',home),h('span',{class:'sub',text:title}))}
 
 /* 강세(U+0301, ё)와 억양의 중심({번호})을 색과 밑줄로 바꾼다 */
-function stress(tag,text,props){
-  var e=h(tag,props),five=0;
+function stress(tag,text,props,five){
+  var e=h(tag,props);five=five||0;
   text.split(/(.\u0301?\{\d\}|.\u0301|[ёЁ])/).forEach(function(x,i){
     if(!x)return; if(i%2===0){e.append(x);return}
     var k=(x.match(/\{(\d)\}/)||[])[1];
@@ -237,12 +390,34 @@ function listen(){
     try{r.start()}catch(e){ok({said:'',err:e.name})}
   }),stop:function(){try{r.stop()}catch(e){}}};
 }
-function words(s){return s.toLowerCase().replace(/ё/g,'е').replace(/[^а-я0-9\s-]/g,' ').split(/\s+/).filter(Boolean)}
+function words(s){return s.toLowerCase().replace(/ё/g,'е').replace(/(\d):00/g,'$1 час').replace(/[^а-я0-9\s-]/g,' ').split(/\s+/).filter(function(w){return /[а-я0-9]/.test(w)}).map(function(w){return /^час(а|ов)$/.test(w)?'час':w})}
+var E='(ый|ой|ий|ая|ое|ую|ого|ом|ым|ому|ые|ых)',NUMS=[
+[1,'один|одна|одно|одну|одной|одного|одном|одним|перв'+E],[2,'два|две|двух|двум|двумя|втор'+E],[3,'три|трех|трем|тремя|трет(ий|ья|ье|ью|ьей|ьего|ьем|ьим)'],
+[4,'четыре|четырех|четырем|четырьмя|четверт'+E],[7,'семь|семи|семью|седьм'+E],[8,'восемь|восьми|восемью|восьм'+E],[40,'сорок|сорока|сороков'+E],[90,'девяност(о|а|'+E+')'],
+[50,'пят(ь|и)десяти?'],[60,'шест(ь|и)десяти?'],[70,'сем(ь|и)десяти?'],[80,'(восемь|восьми)десяти?'],[100,'сто|ста|сот'+E],[200,'двести|двухсот'],[300,'триста|трехсот'],[400,'четыреста|четырехсот'],
+[500,'пят(ь|и)сот'],[600,'шест(ь|и)сот'],[700,'сем(ь|и)сот'],[800,'(восемь|восьми)сот'],[900,'девят(ь|и)сот'],[1000,'тысяч[аиуе]?|тысячн'+E],[2000,'двухтысячн'+E]
+].concat([[5,'пят'],[6,'шест'],[9,'девят'],[10,'десят'],[11,'одиннадцат'],[12,'двенадцат'],[13,'тринадцат'],[14,'четырнадцат'],[15,'пятнадцат'],[16,'шестнадцат'],[17,'семнадцат'],[18,'восемнадцат'],[19,'девятнадцат'],[20,'двадцат'],[30,'тридцат']]
+  .map(function(x){return [x[0],x[1]+'(ь|и|ью|'+E+')']})).map(function(x){return [x[0],new RegExp('^('+x[1]+')$')]});
+function numOf(w){var m=/^(\d+)(-[а-я]+)?$/.exec(w);if(m)return {v:+m[1],digit:true};
+  var r=NUMS.filter(function(x){return x[1].test(w)})[0];return r?{v:r[0]}:null}
+/* 단어들을 비교할 단위로 묶는다. "шестьдесят семь"과 "67"은 같은 단위 #67이 된다 */
+function units(list){
+  var out=[],cur=null;
+  list.forEach(function(w,i){
+    var n=numOf(w);
+    if(!n){cur=null;out.push({k:w,at:[i]});return}
+    if(cur&&!n.digit&&!cur.digit&&(n.v===1000?cur.v<1000:n.v<cur.low)){cur.v=n.v===1000?cur.v*1000:cur.v+n.v;cur.at.push(i);cur.k='#'+cur.v}
+    else{cur={k:'#'+n.v,v:n.v,digit:n.digit,at:[i]};out.push(cur)}
+    cur.low=n.v>=1000?1000:n.v>=100?100:n.v>=20?10:0;
+  });
+  return out;
+}
 /* 원문에서 들리지 않은 단어에 표시를 한다 */
 function compare(target,said){
-  var left=words(said),miss=0,p=h('span',{lang:'ru'});
-  target.split(' ').forEach(function(w,i){var k=words(w)[0],at=left.indexOf(k);if(i)p.append(' ');
-    if(!k||at>=0){if(at>=0)left.splice(at,1);p.append(w)}else{miss++;p.append(h('mark',{text:w}))}});
+  var raw=target.split(' '),left=units(words(said)).map(function(x){return x.k}),bad={},miss=0,p=h('span',{lang:'ru'});
+  units(raw.map(function(w){return words(w)[0]||''})).forEach(function(x){if(x.k==='')return;var at=left.indexOf(x.k);
+    if(at>=0)left.splice(at,1);else x.at.forEach(function(i){bad[i]=1;miss++})});
+  raw.forEach(function(w,i){if(i)p.append(' ');p.append(bad[i]?h('mark',{text:w}):w)});
   return {node:p,miss:miss};
 }
 function stopMic(){if(mic){var m=mic;mic=null;m.stop()}}
@@ -257,15 +432,16 @@ function viewHome(){
     h('section',{},h('h2',{text:'1. 단어 카드'}),
       h('p',{class:'sub',text:left?'오늘 '+left+'개 남았어요.'+(did?' ('+did+'개 했어요)':''):did?'오늘 몫을 다 했어요. '+did+'개 했어요.':'오늘 복습할 카드가 없어요.'}),
       h('div',{class:'row',role:'group','aria-label':'하루 개수'},...[5,10,20].map(function(n){var b=btn('하루 '+n+'개',function(){S.limit=n;save();viewHome()});b.setAttribute('aria-pressed',String(S.limit===n));return b})),
+      S.mine.length>0&&h('p',{class:'sub',text:'따라 말하기에서 담은 단어 '+S.mine.length+'개가 먼저 나와요.'}),
       left?btn('카드 시작',function(){extra=0;go('cards')},'main wide'):due?btn('5개 더 하기',function(){extra=5;go('cards')},'wide'):null),
     h('section',{},h('h2',{text:'2. 따라 말하기'}),
-      h('p',{class:'sub',text:'한 묶음에 '+SAYS.length+'문장이에요. 초록 밑줄은 세게 읽는 글자, 숫자와 화살표는 억양(ИК)이에요.'}),
+      h('p',{class:'sub',text:'한 묶음에 '+SAYS.length+'문장이에요. 초록 밑줄은 세게 읽는 글자, 숫자와 화살표는 억양(ИК)이에요. 모르는 단어는 누르면 뜻이 나와요.'}),
       h('div',{class:'sets',role:'group','aria-label':'문장 묶음'},...SETS.map(function(x,n){var d=saidIn(x.list),b=btn('',function(){pickSet(n);save();viewHome()});
         b.append(h('span',{text:x.name}),h('small',{text:x.note+(d?' · 오늘 '+d+'/'+x.list.length:'')}));b.setAttribute('aria-pressed',String(S.set===n));return b})),      btn(said&&said<SAYS.length?'이어서 말하기':said?'다시 말하기':'말하기 시작',function(){go('say')},'main wide')),
     made>0&&h('section',{},h('h2',{text:'오늘 녹음 '+made+'개'}),
       h('p',{class:'sub',text:'앱을 닫으면 사라져요. 제미나이에게 들려주려면 파일로 모아 두세요.'}),btn('녹음 모으기',function(){go('takes')},'wide')),
     S.log.length>0&&h('p',{class:'sub',style:'margin-top:20px'},btn('연습 기록 지우기',function(){
-      if(confirm('이 폰에 있는 연습 기록을 모두 지울까요? 되돌릴 수 없어요.')){S={limit:S.limit,set:S.set,prog:{},log:[]};save();viewHome()}})));
+      if(confirm('이 폰에 있는 연습 기록을 모두 지울까요? 직접 고른 단어는 남아요. 되돌릴 수 없어요.')){S={limit:S.limit,set:S.set,prog:{},log:[],mine:S.mine};save();viewHome()}})));
 }
 
 /* ── 단어 카드 ── */
@@ -284,7 +460,7 @@ function viewCard(open){
       if(g==='no')queue.push({c:c,again:true})}
     viewCard(false);
   }
-  face=h('section',{class:'face'},h('h1',{class:'word',lang:'ru',text:c.word}),
+  face=h('section',{class:'face'},stress('h1',c.show||c.word,{class:'word',lang:'ru'}),
     h('div',{class:'row',style:'justify-content:center'},btn('듣기',function(){speak(c.word,1,msg)}),open&&btn('예문 듣기',function(){speak(c.ex,1,msg)})),out,
     open&&h('div',{class:'back'},h('p',{class:'mean',text:c.mean}),h('p',{class:'ru',lang:'ru',text:c.ex}),h('p',{class:'sub',text:c.exKo})));
   function g(label,note,k){var b=btn('',function(){grade(k)},'wide');b.append(h('span',{text:label}),h('small',{text:note}));return b}
@@ -307,6 +483,31 @@ function viewCardsDone(){
 }
 
 /* ── 따라 말하기 ── */
+/* 문장을 단어별 버튼으로 만든다. 누르면 뜻이 나오고 단어 카드에 담을 수 있다 */
+function wordLine(s,msg){
+  var five=0,box=h('div'),line=h('h1',{class:'ru say',lang:'ru'}),open=null;
+  function look(b,k){
+    if(open)open.setAttribute('aria-pressed','false');
+    if(open===b){open=null;box.replaceChildren();return}
+    open=b;b.setAttribute('aria-pressed','true');
+    var d=DICT[s.key+':'+k]||DICT[k],id='M-'+plain(d.show);
+    (function draw(){
+      var has=S.mine.some(function(c){return c.id===id});
+      box.replaceChildren(h('div',{class:'pick'},stress('p',d.show,{class:'ru',lang:'ru'}),h('p',{text:d.mean}),
+        h('div',{class:'row'},btn('단어 듣기',function(){speak(plain(d.show),1,msg)}),
+          has?btn('카드에서 빼기',function(){S.mine=S.mine.filter(function(c){return c.id!==id});delete S.prog[id];save();draw()}):
+            btn('단어 카드에 담기',function(){S.mine.push({id:id,word:plain(d.show),show:d.show,mean:d.mean,ex:s.text,exKo:s.ko});save();draw()},'main'))));
+    })();
+  }
+  s.show.split(' ').forEach(function(w,i){
+    var k=plain(w).toLowerCase().replace(/[^а-яё-]/g,''),part=stress('button',w,{type:'button',class:'w','aria-pressed':'false'},five);
+    five+=(w.match(/\{5\}/g)||[]).length;
+    if(DICT[s.key+':'+k]||DICT[k])part.onclick=function(){look(part,k)};else part.disabled=true;
+    if(i)line.append(' ');line.append(k?part:w);
+  });
+  return [line,box];
+}
+function plain(x){return x.replace(/\u0301|\{\d\}/g,'')}
 var at=0;
 function startSay(){var t=day(),did={};S.log.forEach(function(l){if(l.k==='say'&&day(0,l.t)===t)did[l.id]=1});
   at=0;while(at<SAYS.length&&did[SAYS[at].id])at++;if(at===SAYS.length)at=0;viewSay()}
@@ -335,22 +536,24 @@ function viewSay(){
         takes[s.id]=b;mineView();
         if(m!==null&&m>=0.99)recMsg('녹음했어요. 소리가 커서 조금 찌그러졌을 수 있어요. 폰을 살짝 떼고 말해 보세요.','warn');else recMsg('녹음했어요.')});
     }).catch(function(e){recMsg(micMsg(e),'bad')}).then(function(){if(g!==gen)return;rec.disabled=false;stt.disabled=!SR;rec.textContent=takes[s.id]?'다시 녹음하기':'녹음하기'});
-  },'main wide');
-  var stt=btn('음성 인식으로 확인',function(){
+  },SR?'wide':'main wide');
+  var stt=btn('말하고 확인하기',function(){
     if(mic){stopMic();return}
     stopSound();rec.disabled=true;stt.textContent='그만 듣기';sttMsg('듣고 있어요. 문장을 읽어 주세요.');
     var l=listen();mic=l;var timer=setTimeout(function(){if(mic===l)stopMic()},20000);
-    l.done.then(function(x){clearTimeout(timer);if(mic===l)mic=null;if(g!==gen)return;rec.disabled=false;stt.textContent='음성 인식으로 확인';
+    l.done.then(function(x){clearTimeout(timer);if(mic===l)mic=null;if(g!==gen)return;rec.disabled=false;stt.textContent='말하고 확인하기';
       if(!x.said){sttMsg({'not-allowed':'마이크가 막혀 있어요.','network':'인터넷 연결을 확인해 주세요.'}[x.err]||'말소리를 알아듣지 못했어요.','bad');return}
       var c=compare(s.text,x.said);sttMsg('');sttOut.append('들린 말: ',h('span',{lang:'ru',text:x.said}),h('br'),c.miss?'다르게 들린 단어: ':'모두 들렸어요: ',c.node)});
-  });
+  },SR?'main wide':'wide');
   if(!SR)stt.disabled=true;
   function next(k){S.log.push({t:Date.now(),k:'say',id:s.id,g:k});save();at++;viewSay()}
   show(top(SETS[S.set].name+' · '+(at+1)+' / '+SAYS.length),
-    h('section',{},stress('h1',s.show,{class:'ru say',lang:'ru'}),h('p',{class:'sub',text:s.ko}),ikGuide(s.show),stress('p',s.tip),
+    h('section',{},...wordLine(s,say),h('p',{class:'sub',text:s.ko}),ikGuide(s.show),stress('p',s.tip),
+      GRAM[s.key]&&h('details',{},stress('summary','문법: '+GRAM[s.key][0]),stress('p',GRAM[s.key][1])),
       h('div',{class:'row'},btn('듣기',function(){speak(s.text,1,say)}),btn('천천히 듣기',function(){speak(s.text,0.7,say)})),out),
-    h('section',{},rec,h('div',{style:'height:12px'}),recOut,mine,stt,
-      h('p',{class:'sub',style:'margin:8px 0 0',text:SR?'참고용이에요. 목소리가 브라우저 회사 서버로 갈 수 있고, 숫자는 다르게 적힐 수 있어요.':'이 브라우저는 음성 인식을 지원하지 않아요.'}),h('div',{style:'height:8px'}),sttOut),
+    h('section',{},stt,h('div',{style:'height:12px'}),sttOut,
+      h('p',{class:'sub',style:'margin:0',text:SR?'참고용이에요. 목소리가 브라우저 회사 서버로 갈 수 있어요.':'이 브라우저는 음성 인식을 지원하지 않아요.'})),
+    h('section',{},rec,h('div',{style:'height:12px'}),recOut,mine,h('p',{class:'sub',style:'margin:0',text:'내 목소리를 다시 듣거나 제미나이에게 보낼 때 녹음하세요.'})),
     h('div',{class:'row',style:'margin-top:14px'},btn('더 연습할래요',function(){next('more')},'wide'),btn('잘 됐어요',function(){next('good')},'wide')));
   if(takes[s.id]){mineView();rec.textContent='다시 녹음하기'}
   speak(s.text,1,say,null,true);
