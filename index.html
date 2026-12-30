@@ -53,6 +53,7 @@ audio{width:100%;margin-bottom:12px}
 .pick{border:1px solid var(--main);border-radius:8px;padding:12px;margin:0 0 12px}.pick p{margin:0 0 8px}.pick .row{margin:0}
 details{margin:0 0 12px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--main);font-weight:600}summary::before{content:'▸';margin-right:8px}details[open] summary::before{content:'▾'}
 .guide{list-style:none;margin:0 0 12px;padding:0;font-size:15px}.guide b{color:var(--warn)}
+label{display:block;margin:8px 0 4px;font-weight:600}input{font:inherit;color:inherit;background:var(--bg);width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--sub);border-radius:8px;margin-bottom:12px}
 mark{background:none;color:var(--warn);font-weight:700;text-decoration:underline}
 </style>
 </head>
@@ -108,7 +109,7 @@ var SETS=[
 ['Вы не ска́{3}жете, как дойти́ до метро́?','지하철역까지 어떻게 가는지 알려 주시겠어요?','дойти́ до + 생격이에요. Вы не ска́жете로 물으면 공손해요.']]]
 ].map(function(x,n){return {name:x[0],note:x[1],list:x[2].map(function(a,i){
   return {id:'T'+(n+1)+'-'+(i+1),key:(n+1)+'-'+(i+1),show:a[0],text:a[0].replace(/\u0301|\{\d\}/g,''),ko:a[1],tip:a[2]}})}});
-var SAYS=[],ALL=SETS.reduce(function(a,x){return a.concat(x.list)},[]);
+var SAYS=[],ALL=[];
 /* 억양(ИК): 화살표와 읽는 법 */
 var IK={1:['↘','평서문. 표시한 글자에서 소리를 내려요.'],2:['↘','의문사 질문, 부탁, 부르는 말. 표시한 글자를 힘주어 읽고 바로 내려요.'],
   3:['↗','네·아니요로 답하는 질문이나 문장 중간. 표시한 글자에서 확 올려요.'],4:['↘↗','"너는?"처럼 되묻는 말. 낮췄다가 끝까지 올려요.'],
@@ -261,13 +262,59 @@ var DICT={};
 скажете|сказа́ть|말하다
 как|как|어떻게
 дойти|дойти́|(до + 생격) 걸어서 가닿다`.split('\n').forEach(function(l){var a=l.split('|');DICT[a[0]]={show:a[1],mean:a[2]}});
+function plain(x){return x.replace(/\u0301|\{\d\}/g,'')}
+/* 문장을 단어로 나눈다. 줄표처럼 글자가 없는 조각은 빈칸이 된다 */
+function tokens(x){return plain(x).toLowerCase().split(' ').map(function(w){return w.replace(/[^а-яё-]/g,'')})}
+/* 이 문장에서의 형태. 문장 속 단어 순서대로 적는다 */
+var FORM={
+'1-1':'주격;불완료상 현재, 나(я);여성 단수 대격;여성 단수 대격',
+'1-2':'여성 단수 주격;부사;여성 단수 주격;여성 단수 주격',
+'1-3':'주격;불완료상 현재, 나(я);완료상 원형;대격;전치사;여성 단수 대격',
+'1-4':'주격;불완료상 과거, 남성 단수;전치사;여성 단수 여격;여성 단수 여격',
+'1-5':'완료상 명령형, 존댓말(вы);여격;안 바뀌는 말;전치사;남성 단수 전치격;안 바뀌는 말;불완료상 현재, 3인칭 단수;남성 단수 주격',
+'1-6':'명령형, 반말(ты);완료상 미래, 우리(мы);부사;전치사;생격 (у 뒤);현재, 안 바뀌는 형태;수량을 나타내는 말;중성 단수 생격 (немно́го 뒤)',
+'2-1':'주격;완료상 미래, 나(я);여성 단수 대격;전치사;대격 (주격과 같은 모양);여성 복수 생격 (де́сять 뒤)',
+'2-2':'주격;완료상 과거, 여성 단수;여성 단수 대격;여성 단수 대격;전치사;대격 (주격과 같은 모양);남성 단수 생격 (два 뒤)',
+'2-3':'여성 단수 주격;불완료상 현재, 3인칭 단수;전치사;생격;남성 복수 생격',
+'2-4':'의문사;불완료상 현재, 3인칭 단수;남성 단수 주격;남성 단수 주격',
+'2-5':'전치사;남성 단수 전치격;남성 단수 전치격 (끝을 -у로 쓰는 특별한 모양);주격;불완료상 과거, 여성 단수;전치사;여성 단수 전치격',
+'2-6':'안 바뀌는 말;주격;안 바뀌는 말;불완료상 과거, 남성 단수;전치사;중성 단수 전치격',
+'3-1':'복수 주격;남성 복수 주격;남성 단수 주격;불완료상 현재, 3인칭 단수;전치사;여성 단수 생격;여성 단수 생격',
+'3-2':'여성 단수 주격;완료상 미래, 3인칭 단수;전치사;대격 (주격과 같은 모양);남성 복수 생격 (де́сять 뒤);중성 단수 생격',
+'3-3':'부사;미래, 3인칭 단수;부사 (주어 없는 문장의 서술어);접속사;전치사;남성 단수 생격',
+'3-4':'남성 단수 주격;짧은 형태, 남성 단수;전치사;남성 복수 여격',
+'3-5':'남성 단수 대격 (주격과 같은 모양);완료상 과거, 복수;전치사;여성 단수 대격;여성 단수 대격',
+'3-6':'접속사;전치사;생격 (у 뒤);현재, 안 바뀌는 형태;남성 복수 주격;완료상 명령형, 존댓말(вы);여격;전치사;남성 단수 여격',
+'4-1':'주격;부사;완료상 과거, 남성 단수;남성 복수 대격 (주격과 같은 모양)',
+'4-2':'전치사;대격;주격;불완료상 현재, 우리(мы)',
+'4-3':'주격;안 바뀌는 말;전치사;중성 단수 조격;접속사;부사;주격;불완료상 현재, 나(я)',
+'4-4':'주격;불완료상 현재, 나(я);전치사;중성 단수 전치격 (모양이 안 바뀌는 명사);접속사;주격',
+'4-5':'전치사;중성 단수 여격;남성 단수 주격;부사;안 바뀌는 말;불완료상 현재, 3인칭 단수',
+'4-6':'주격;안 바뀌는 말;완료상 미래, 당신(вы);의문사;완료상 원형;전치사;중성 단수 생격 (모양이 안 바뀌는 명사)'
+};
+/* 문장마다 단어 목록을 만든다. 시트의 "단어" 칸과 같은 모양: 모양|기본형|뜻|형태, 한 줄에 한 단어 */
+SETS.forEach(function(x){x.list.forEach(function(s){
+  var forms=FORM[s.key].split(';'),g=GRAM[s.key]||['',''],n=0;
+  s.words=tokens(s.show).filter(Boolean).map(function(k){var d=DICT[s.key+':'+k]||DICT[k];return [k,d.show,d.mean,forms[n++]].join('|')}).join('\n');
+  s.gram=g[0];s.gramText=g[1];
+})});
 
 /* ── 저장 ── */
 var KEY='ru-cards-practice-v1', S={limit:5,prog:{},log:[],mine:[]}, saveOk=true;
 try{var old=JSON.parse(localStorage.getItem(KEY)); if(old&&old.prog&&old.log)S=old}catch(e){}
 if(!S.mine)S.mine=[]; // 따라 말하기에서 고른 단어
+if(!S.out)S.out=[]; // 시트로 아직 보내지 못한 기록
+/* 시트에서 받은 자료가 있으면 그것을, 없으면 연습용 자료를 쓴다 */
+var OWN={cards:CARDS,sets:SETS};
+function useData(){
+  var d=S.sheet; CARDS=d?d.cards:OWN.cards; SETS=OWN.sets;
+  if(d&&d.says.length){SETS=[];d.says.forEach(function(x){
+    var g=SETS.filter(function(y){return y.name===x.set})[0]; if(!g){g={name:x.set,note:x.note,list:[]};SETS.push(g)}
+    g.list.push({id:x.id,show:x.show,text:plain(x.show),ko:x.ko,tip:x.tip,gram:x.gram,gramText:x.gramText,words:x.words})})}
+  ALL=SETS.reduce(function(a,x){return a.concat(x.list)},[]); pickSet(S.set);
+}
 function pickSet(n){S.set=SETS[n]?n:0;SAYS=SETS[S.set].list}
-pickSet(S.set);
+useData();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch(e){saveOk=false}}
 
 /* ── 날짜: 밤 12시에 하루가 바뀐다 ── */
@@ -289,6 +336,34 @@ function dueCards(){
     .sort(function(a,b){var x=(S.prog[a.id]||{}).due||'9',y=(S.prog[b.id]||{}).due||'9';return x<y?-1:x>y?1:0});
 }
 function doneToday(kind){var t=day(),m={};S.log.forEach(function(l){if(l.k===kind&&day(0,l.t)===t)m[l.id]=1});return Object.keys(m).length}
+
+/* ── 학습 시트 연결 ── */
+var LINKKEY='ru-cards-link', LINK=null, busy=false, linkErr='';
+try{LINK=JSON.parse(localStorage.getItem(LINKKEY))}catch(e){}
+var ERR={key:'비밀번호가 맞지 않아요.',nokey:'시트 쪽 비밀번호가 없거나 12자보다 짧아요.',wait:'비밀번호를 여러 번 틀려서 10분쯤 막혔어요.',busy:'시트가 바빠요. 잠시 뒤 다시 해 주세요.',server:'시트 쪽에서 오류가 났어요.',net:'시트에 닿지 못했어요. 인터넷과 주소를 확인해 주세요.'};
+function note(k,id,more){if(!LINK)return;
+  S.out.push(Object.assign({uid:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),t:Date.now(),k:k,id:id},more))}
+function noteWord(c){note('word',c.id,{word:c.word,mean:c.mean,ex:c.ex,exKo:c.exKo})}
+/* 쌓인 기록을 보내고 새 자료를 받는다. 실패하면 기록은 폰에 남고 다음에 다시 보낸다 */
+function sync(){
+  if(!LINK||busy)return Promise.resolve(false);
+  busy=true;
+  var body=JSON.stringify({key:LINK.key,events:S.out.slice(0,200)});
+  return fetch(LINK.url,{method:'POST',body:body,keepalive:body.length<20000}).then(function(r){return r.json()}).then(function(d){
+    if(!d.ok){linkErr=ERR[d.error]||ERR.server;return false}
+    linkErr='';
+    S.out=S.out.filter(function(e){if(d.saved.indexOf(e.uid)<0)return true;
+      if(e.k==='word'){S.mine=S.mine.filter(function(c){return c.id!==e.id});delete S.prog[e.id]}return false});
+    var wait={};S.out.forEach(function(e){wait[e.id]=1});
+    d.cards.forEach(function(c){if(!wait[c.id])S.prog[c.id]=c.p;delete c.p});
+    S.sheet={cards:d.cards,says:d.says,at:Date.now()};useData();save();return true;
+  }).catch(function(){linkErr=ERR.net;return false}).then(function(ok){busy=false;return ok});
+}
+function syncHome(){sync().then(function(ok){if(!location.hash&&LINK){var y=window.scrollY;viewHome();window.scrollTo(0,y)}return ok})}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='hidden'){if(S.out.length){undo=null;var b=document.getElementById('undo');if(b)b.remove();sync()}}
+  else if(!location.hash)render();
+});
 
 /* ── 화면 도구 ── */
 var app=document.getElementById('app'), gen=0;
@@ -418,16 +493,17 @@ function compare(target,said){
   units(raw.map(function(w){return words(w)[0]||''})).forEach(function(x){if(x.k==='')return;var at=left.indexOf(x.k);
     if(at>=0)left.splice(at,1);else x.at.forEach(function(i){bad[i]=1;miss++})});
   raw.forEach(function(w,i){if(i)p.append(' ');p.append(bad[i]?h('mark',{text:w}):w)});
-  return {node:p,miss:miss};
+  return {node:p,miss:miss,list:raw.filter(function(w,i){return bad[i]}).map(function(w){return w.replace(/[^а-яё-]/gi,'')})};
 }
 function stopMic(){if(mic){var m=mic;mic=null;m.stop()}}
 
 /* ── 처음 화면 ── */
-function saidIn(list){var t=day(),m={};S.log.forEach(function(l){if(l.k==='say'&&day(0,l.t)===t)m[l.id]=1});return list.filter(function(s){return m[s.id]}).length}
+function saidIn(list){var m=saidGood();return list.filter(function(s){return m[s.id]}).length}
 function viewHome(){
   var due=dueCards().length,did=doneToday('card'),left=Math.min(due,Math.max(0,S.limit-did)),said=saidIn(SAYS),made=Object.keys(takes).length;
   show(h('h1',{text:'러시아어 카드'}),
-    h('p',{class:'sub',text:'연습용 자료예요. 아직 학습 시트와 연결되지 않았어요.'}),
+    h('p',{class:'sub',text:!LINK?'연습용 자료예요. 아직 학습 시트와 연결되지 않았어요.':S.sheet?'학습 시트와 '+clock(S.sheet.at)+'에 맞췄어요.'+(S.out.length?' 보내지 못한 기록 '+S.out.length+'개가 있어요.':''):'학습 시트에서 자료를 받고 있어요.'}),
+    LINK&&linkErr&&h('p',{class:'bad',text:linkErr}),
     !saveOk&&h('p',{class:'bad',text:'이 브라우저에 기록을 저장하지 못했어요. 앱을 닫으면 기록이 사라져요.'}),
     h('section',{},h('h2',{text:'1. 단어 카드'}),
       h('p',{class:'sub',text:left?'오늘 '+left+'개 남았어요.'+(did?' ('+did+'개 했어요)':''):did?'오늘 몫을 다 했어요. '+did+'개 했어요.':'오늘 복습할 카드가 없어요.'}),
@@ -440,8 +516,31 @@ function viewHome(){
         b.append(h('span',{text:x.name}),h('small',{text:x.note+(d?' · 오늘 '+d+'/'+x.list.length:'')}));b.setAttribute('aria-pressed',String(S.set===n));return b})),      btn(said&&said<SAYS.length?'이어서 말하기':said?'다시 말하기':'말하기 시작',function(){go('say')},'main wide')),
     made>0&&h('section',{},h('h2',{text:'오늘 녹음 '+made+'개'}),
       h('p',{class:'sub',text:'앱을 닫으면 사라져요. 제미나이에게 들려주려면 파일로 모아 두세요.'}),btn('녹음 모으기',function(){go('takes')},'wide')),
-    S.log.length>0&&h('p',{class:'sub',style:'margin-top:20px'},btn('연습 기록 지우기',function(){
-      if(confirm('이 폰에 있는 연습 기록을 모두 지울까요? 직접 고른 단어는 남아요. 되돌릴 수 없어요.')){S={limit:S.limit,set:S.set,prog:{},log:[],mine:S.mine};save();viewHome()}})));
+    h('p',{class:'sub',style:'margin:20px 0 0'},btn('학습 시트 연결',function(){go('link')})),
+    !LINK&&S.log.length>0&&h('p',{class:'sub',style:'margin-top:8px'},btn('연습 기록 지우기',function(){
+      if(confirm('이 폰에 있는 연습 기록을 모두 지울까요? 직접 고른 단어는 남아요. 되돌릴 수 없어요.')){S={limit:S.limit,set:S.set,prog:{},log:[],mine:S.mine,out:[]};save();viewHome()}})));
+}
+
+function clock(t){var d=new Date(t);return (day(0,t)===day()?'오늘 ':(d.getMonth()+1)+'월 '+d.getDate()+'일 ')+d.getHours()+'시 '+d.getMinutes()+'분'}
+function viewLink(){
+  var out=h('p',{role:'status'}),url=h('input',{id:'u',type:'url',autocomplete:'off',value:LINK?LINK.url:''}),key=h('input',{id:'k',type:'password',autocomplete:'off'});
+  var ok=btn('연결하기',function(){
+    var u=url.value.trim(),k=key.value;
+    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){out.textContent='주소는 https://script.google.com/macros/s/ 로 시작하고 /exec 로 끝나야 해요.';out.className='bad';return}
+    if(k.length<12){out.textContent='비밀번호는 12자 이상이어야 해요.';out.className='bad';return}
+    var old=LINK;LINK={url:u,key:k};ok.disabled=true;out.className='';out.textContent='연결하고 있어요.';
+    if(!old)S.mine.forEach(noteWord);
+    sync().then(function(y){ok.disabled=false;
+      if(!y){LINK=old;if(!old)S.out=[];out.textContent=linkErr;out.className='bad';return}
+      try{localStorage.setItem(LINKKEY,JSON.stringify(LINK))}catch(e){}
+      key.value='';viewLink()});
+  },'main wide');
+  show(top('학습 시트 연결'),h('section',{},h('h1',{text:LINK?'연결됐어요':'학습 시트 연결'}),
+    h('p',{class:'sub',text:LINK?'단어 '+S.sheet.cards.length+'개와 문장 '+S.sheet.says.length+'개를 받았어요. 앱을 열 때마다 새로 맞춰요.':'주소와 비밀번호는 이 폰에만 저장돼요.'}),
+    h('label',{for:'u',text:'연결 주소'}),url,h('label',{for:'k',text:'비밀번호'}),key,ok,out),
+    LINK&&h('p',{style:'margin-top:14px'},btn('연결 끊기',function(){
+      if(!confirm('이 폰과 시트의 연결을 끊을까요? 시트의 기록은 그대로 남아요.'+(S.out.length?' 보내지 못한 기록 '+S.out.length+'개는 사라져요.':'')))return;
+      LINK=null;linkErr='';localStorage.removeItem(LINKKEY);S.sheet=null;S.out=[];useData();save();home()})));
 }
 
 /* ── 단어 카드 ── */
@@ -456,65 +555,70 @@ function viewCard(open){
   function grade(g){
     undo={queue:queue.slice(),prog:S.prog[c.id],id:c.id,log:!q.again,cnt:Object.assign({},cnt)};
     queue=queue.slice(1);
-    if(!q.again){S.prog[c.id]=nextProg(S.prog[c.id],g);S.log.push({t:Date.now(),k:'card',id:c.id,g:g});cnt[g]++;save();
+    if(!q.again){S.prog[c.id]=nextProg(S.prog[c.id],g);S.log.push({t:Date.now(),k:'card',id:c.id,g:g});note('card',c.id,{g:g,p:S.prog[c.id]});cnt[g]++;save();
       if(g==='no')queue.push({c:c,again:true})}
     viewCard(false);
   }
   face=h('section',{class:'face'},stress('h1',c.show||c.word,{class:'word',lang:'ru'}),
-    h('div',{class:'row',style:'justify-content:center'},btn('듣기',function(){speak(c.word,1,msg)}),open&&btn('예문 듣기',function(){speak(c.ex,1,msg)})),out,
-    open&&h('div',{class:'back'},h('p',{class:'mean',text:c.mean}),h('p',{class:'ru',lang:'ru',text:c.ex}),h('p',{class:'sub',text:c.exKo})));
+    h('div',{class:'row',style:'justify-content:center'},btn('듣기',function(){speak(ruOnly(c.word),1,msg)}),open&&ruOnly(c.ex)&&btn('예문 듣기',function(){speak(ruOnly(c.ex),1,msg)})),out,
+    open&&h('div',{class:'back'},h('p',{class:'mean',text:c.mean}),c.ex&&h('p',{class:'ru',lang:'ru',text:c.ex}),c.exKo&&h('p',{class:'sub',text:c.exKo})));
   function g(label,note,k){var b=btn('',function(){grade(k)},'wide');b.append(h('span',{text:label}),h('small',{text:note}));return b}
   show(top(q.again?'몰랐던 카드 다시 보기':(total-queue.filter(function(x){return !x.again}).length+1)+' / '+total),face,
     !open?btn('뜻 보기',function(){viewCard(true)},'main wide'):
     q.again?btn('다시 봤어요',function(){grade('seen')},'main wide'):
     h('div',{class:'grades'},g('전혀 몰라요','1~2일 뒤','no'),g('기억나지만 다시','약 '+STEP[p.stage]+'일 뒤','ok'),g('완전히 외웠어요','그만 보기','done')),
-    undo&&!open&&h('div',{style:'margin-top:8px'},btn('방금 답 되돌리기',back)));
-  if(!open)speak(c.word,1,msg,null,true);
+    undo&&!open&&h('div',{id:'undo',style:'margin-top:8px'},btn('방금 답 되돌리기',back)));
+  if(!open)speak(ruOnly(c.word),1,msg,null,true);
 }
+/* 시트의 "по указу+생격", "A/B" 같은 표기에서 읽을 러시아어만 남긴다 */
+function ruOnly(x){x=(x||'').replace(/\([^)]*\)/g,' ').replace(/[가-힣]+/g,' ').replace(/[+\/|>]/g,', ').replace(/\s+/g,' ').replace(/^[\s,.]+|[\s,]+$/g,'');return /[а-яё]/i.test(x)?x:''}
 function back(){
-  var u=undo;undo=null;queue=u.queue;cnt=u.cnt;
-  if(u.log){if(u.prog)S.prog[u.id]=u.prog;else delete S.prog[u.id];S.log.pop();save()}
+  var u=undo;if(!u)return;undo=null;queue=u.queue;cnt=u.cnt;
+  if(u.log){if(u.prog)S.prog[u.id]=u.prog;else delete S.prog[u.id];S.log.pop();if(LINK)S.out.pop();save()}
   viewCard(true);
 }
 function viewCardsDone(){
   show(top('단어 카드'),h('section',{},h('h1',{text:total?'카드를 다 봤어요':'지금 볼 카드가 없어요'}),
     total>0&&h('p',{text:'몰라요 '+cnt.no+' · 다시 '+cnt.ok+' · 외웠어요 '+cnt.done})),
-    h('div',{class:'row',style:'margin-top:14px'},btn('따라 말하기로',function(){location.replace('#say')},'main wide'),btn('처음으로',home,'wide'),undo&&btn('방금 답 되돌리기',back)));
+    h('div',{class:'row',style:'margin-top:14px'},btn('따라 말하기로',function(){location.replace('#say')},'main wide'),btn('처음으로',home,'wide'),undo&&h('div',{id:'undo'},btn('방금 답 되돌리기',back))));
 }
 
 /* ── 따라 말하기 ── */
 /* 문장을 단어별 버튼으로 만든다. 누르면 뜻이 나오고 단어 카드에 담을 수 있다 */
 function wordLine(s,msg){
   var five=0,box=h('div'),line=h('h1',{class:'ru say',lang:'ru'}),open=null;
-  function look(b,k){
+  function look(b,d,shape){
     if(open)open.setAttribute('aria-pressed','false');
     if(open===b){open=null;box.replaceChildren();return}
     open=b;b.setAttribute('aria-pressed','true');
-    var d=DICT[s.key+':'+k]||DICT[k],id='M-'+plain(d.show);
+    var w=plain(d[1]),id='M-'+w;
     (function draw(){
-      var has=S.mine.some(function(c){return c.id===id});
-      box.replaceChildren(h('div',{class:'pick'},stress('p',d.show,{class:'ru',lang:'ru'}),h('p',{text:d.mean}),
-        h('div',{class:'row'},btn('단어 듣기',function(){speak(plain(d.show),1,msg)}),
-          has?btn('카드에서 빼기',function(){S.mine=S.mine.filter(function(c){return c.id!==id});delete S.prog[id];save();draw()}):
-            btn('단어 카드에 담기',function(){S.mine.push({id:id,word:plain(d.show),show:d.show,mean:d.mean,ex:s.text,exKo:s.ko});save();draw()},'main'))));
+      var has=S.mine.some(function(c){return c.id===id}),sent=has&&LINK&&!S.out.some(function(e){return e.k==='word'&&e.id===id}),old=CARDS.some(function(c){return c.word.toLowerCase()===w.toLowerCase()});
+      box.replaceChildren(h('div',{class:'pick'},stress('p',d[1],{class:'ru',lang:'ru'}),h('p',{text:d[2]}),
+        d[3]&&h('p',{class:'sub'},'이 문장에서 ',stress('span',shape,{lang:'ru'}),': ',stress('span',d[3])),
+        h('div',{class:'row'},btn('단어 듣기',function(){speak(w,1,msg)}),
+          sent?null:has?btn('카드에서 빼기',function(){S.mine=S.mine.filter(function(c){return c.id!==id});S.out=S.out.filter(function(e){return e.id!==id});delete S.prog[id];save();draw()}):
+            btn(old?'오늘 카드에 넣기':'단어 카드에 담기',function(){var c={id:id,word:w,show:d[1],mean:d[2],ex:s.text,exKo:s.ko};S.mine.push(c);noteWord(c);save();draw()},'main'))));
     })();
   }
+  var list=(s.words||'').split('\n').map(function(l){return l.split('|').map(function(x){return x.trim()})}).filter(function(a){return a[1]&&a[2]}),keys=tokens(s.show),n=0;
   s.show.split(' ').forEach(function(w,i){
-    var k=plain(w).toLowerCase().replace(/[^а-яё-]/g,''),part=stress('button',w,{type:'button',class:'w','aria-pressed':'false'},five);
+    var k=keys[i],part=stress('button',w,{type:'button',class:'w','aria-pressed':'false'},five),d=null;
     five+=(w.match(/\{5\}/g)||[]).length;
-    if(DICT[s.key+':'+k]||DICT[k])part.onclick=function(){look(part,k)};else part.disabled=true;
+    if(k){d=list[n]&&list[n][0].toLowerCase()===k?list[n]:list.filter(function(a){return a[0].toLowerCase()===k})[0];n++}
+    if(d)part.onclick=function(){look(part,d,w.replace(/\{\d\}/g,'').replace(/[^а-яё\u0301-]/gi,''))};else part.disabled=true;
     if(i)line.append(' ');line.append(k?part:w);
   });
   return [line,box];
 }
-function plain(x){return x.replace(/\u0301|\{\d\}/g,'')}
-var at=0;
-function startSay(){var t=day(),did={};S.log.forEach(function(l){if(l.k==='say'&&day(0,l.t)===t)did[l.id]=1});
-  at=0;while(at<SAYS.length&&did[SAYS[at].id])at++;if(at===SAYS.length)at=0;viewSay()}
+var sayQ=[],again={};
+/* 오늘 마지막 답이 "잘 됐어요"가 아닌 문장만 남긴다 */
+function saidGood(){var t=day(),m={};S.log.forEach(function(l){if(l.k==='say'&&day(0,l.t)===t)m[l.id]=l.g==='good'});return m}
+function startSay(){var m=saidGood();again={};sayQ=SAYS.filter(function(s){return !m[s.id]});if(!sayQ.length)sayQ=SAYS.slice();viewSay()}
 function viewSay(){
   gen++;stopSound();stopMic();
-  if(at>=SAYS.length){viewSayDone();return}
-  var s=SAYS[at],g=gen,out=h('div',{class:'out',role:'status'}),recOut=h('div',{class:'out',role:'status'}),sttOut=h('div',{class:'out',role:'status'}),mine=h('div'),url=null;
+  if(!sayQ.length){viewSayDone();return}
+  var s=sayQ[0],heard='',g=gen,out=h('div',{class:'out',role:'status'}),recOut=h('div',{class:'out',role:'status'}),sttOut=h('div',{class:'out',role:'status'}),mine=h('div'),url=null;
   function put(e){return function(t,cls){if(g!==gen)return;e.textContent=t;e.className='out '+(cls||'')}}
   var say=put(out),recMsg=put(recOut),sttMsg=put(sttOut);
   function mineView(){
@@ -543,18 +647,19 @@ function viewSay(){
     var l=listen();mic=l;var timer=setTimeout(function(){if(mic===l)stopMic()},20000);
     l.done.then(function(x){clearTimeout(timer);if(mic===l)mic=null;if(g!==gen)return;rec.disabled=false;stt.textContent='말하고 확인하기';
       if(!x.said){sttMsg({'not-allowed':'마이크가 막혀 있어요.','network':'인터넷 연결을 확인해 주세요.'}[x.err]||'말소리를 알아듣지 못했어요.','bad');return}
-      var c=compare(s.text,x.said);sttMsg('');sttOut.append('들린 말: ',h('span',{lang:'ru',text:x.said}),h('br'),c.miss?'다르게 들린 단어: ':'모두 들렸어요: ',c.node)});
+      var c=compare(s.text,x.said);heard=c.list.join(', ');sttMsg('');sttOut.append('들린 말: ',h('span',{lang:'ru',text:x.said}),h('br'),c.miss?'다르게 들린 단어: ':'모두 들렸어요: ',c.node)});
   },SR?'main wide':'wide');
   if(!SR)stt.disabled=true;
-  function next(k){S.log.push({t:Date.now(),k:'say',id:s.id,g:k});save();at++;viewSay()}
-  show(top(SETS[S.set].name+' · '+(at+1)+' / '+SAYS.length),
+  function pair(a,b,k){var x=btn('',function(){next(k)},'wide');x.append(h('span',{text:a}),h('small',{text:b}));return x}
+  function next(k){S.log.push({t:Date.now(),k:'say',id:s.id,g:k});note('say',s.id,{g:k,note:heard});save();sayQ.shift();if(k==='more'){again[s.id]=1;sayQ.push(s)}viewSay()}
+  show(top(again[s.id]?'한 번 더 · 남은 문장 '+sayQ.length:SETS[S.set].name+' · '+(SAYS.indexOf(s)+1)+' / '+SAYS.length),
     h('section',{},...wordLine(s,say),h('p',{class:'sub',text:s.ko}),ikGuide(s.show),stress('p',s.tip),
-      GRAM[s.key]&&h('details',{},stress('summary','문법: '+GRAM[s.key][0]),stress('p',GRAM[s.key][1])),
+      s.gram&&h('details',{},stress('summary','문법: '+s.gram),stress('p',s.gramText)),
       h('div',{class:'row'},btn('듣기',function(){speak(s.text,1,say)}),btn('천천히 듣기',function(){speak(s.text,0.7,say)})),out),
     h('section',{},stt,h('div',{style:'height:12px'}),sttOut,
       h('p',{class:'sub',style:'margin:0',text:SR?'참고용이에요. 목소리가 브라우저 회사 서버로 갈 수 있어요.':'이 브라우저는 음성 인식을 지원하지 않아요.'})),
     h('section',{},rec,h('div',{style:'height:12px'}),recOut,mine,h('p',{class:'sub',style:'margin:0',text:'내 목소리를 다시 듣거나 제미나이에게 보낼 때 녹음하세요.'})),
-    h('div',{class:'row',style:'margin-top:14px'},btn('더 연습할래요',function(){next('more')},'wide'),btn('잘 됐어요',function(){next('good')},'wide')));
+    h('div',{class:'grades',style:'margin-top:14px'},pair('더 연습할래요','이 묶음 끝에 한 번 더','more'),pair('잘 됐어요','다음 문장으로','good')));
   if(takes[s.id]){mineView();rec.textContent='다시 녹음하기'}
   speak(s.text,1,say,null,true);
 }
@@ -585,7 +690,8 @@ function viewTakes(){
 /* ── 화면 이동 ── */
 function render(){
   gen++;stopSound();stopMic();player=null;
-  ({'#cards':startCards,'#say':startSay,'#takes':viewTakes}[location.hash]||viewHome)();
+  ({'#cards':startCards,'#say':startSay,'#takes':viewTakes,'#link':viewLink}[location.hash]||viewHome)();
+  if(!location.hash)syncHome();
 }
 window.addEventListener('hashchange',function(){entered=true;render()});
 render();
