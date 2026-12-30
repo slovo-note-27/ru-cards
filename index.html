@@ -38,11 +38,17 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--main);outline-offse
 .grades{display:grid;gap:8px}
 .grades button{justify-content:space-between;text-align:left}
 .grades small{color:var(--sub);font-size:14px}
+.sets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.sets button{flex-direction:column}.sets small{color:var(--sub);font-size:14px;font-weight:400}
 audio{width:100%;margin-bottom:12px}
 .out{font-size:15px;margin-bottom:12px}.out:empty{display:none}
 .bad{color:var(--bad)}.warn{color:var(--warn)}
 /* 강세: 글꼴에 따라 어긋나는 강세 부호 대신 색과 밑줄로 표시 */
 .st{color:var(--main);border-bottom:3px solid var(--main)}
+/* 억양의 중심: 글자 위에 ИК 번호와 방향 */
+.say{line-height:2.1;padding-top:6px}
+.ik{position:relative;color:var(--warn);border-bottom:3px solid var(--warn)}
+.ik::before{content:attr(data-ik);position:absolute;left:50%;bottom:calc(100% - 7px);transform:translateX(-50%);font-size:13px;line-height:1;font-weight:700;white-space:nowrap}
+.guide{list-style:none;margin:0 0 12px;padding:0;font-size:15px}.guide b{color:var(--warn)}
 mark{background:none;color:var(--warn);font-weight:700;text-decoration:underline}
 </style>
 </head>
@@ -66,18 +72,49 @@ var CARDS=[
 ['причина','원인, 이유','Я не знаю причину опоздания.','늦은 이유를 모르겠어요.'],
 ['отложить','미루다','Мы решили отложить встречу.','우리는 만남을 미루기로 했어요.']
 ].map(function(a,i){return {id:'P-'+(i+1),word:a[0],mean:a[1],ex:a[2],exKo:a[3]}});
-var SAYS=[
-['Вчера́ была́ хоро́шая пого́да.','어제는 날씨가 좋았어요.','была́는 끝을 세게 읽어요. 앞을 세게 읽으면 бы́ло처럼 들려요.'],
-['Зимо́й ба́бушка испо́льзовала балко́н как холоди́льник.','겨울에 할머니는 발코니를 냉장고처럼 쓰셨어요.','испо́льзовала는 ис-по́ль-зо-ва-ла로 나눠 읽은 뒤 이어 보세요.'],
-['Тогда́ на у́лице был си́льный ве́тер.','그때 밖에는 바람이 세게 불었어요.','си́льный의 ль은 부드럽게 읽어요.'],
-['Отцы́ и де́ти живу́т в оте́ле.','아버지들과 아이들은 호텔에서 지내요.','цы는 "찌"가 아니라 딱딱한 ы로 읽어요.'],
-['В про́шлом ме́сяце мы бы́ли в Москве́.','지난달에 우리는 모스크바에 있었어요.','в про́шлом은 끊지 말고 "фпро́шлом"처럼 붙여 읽어요.'],
-['Ему́ шестьдеся́т семь лет.','그는 예순일곱 살이에요.','숫자는 끊지 말고 한 호흡에 읽어요.']
-].map(function(a,i){return {id:'S-'+(i+1),show:a[0],text:a[0].replace(/\u0301/g,''),ko:a[1],tip:a[2]}});
+/* 따라 말하기. 강세는 U+0301, 억양의 중심은 글자 뒤 {번호}로 적는다. 문장은 모두 새로 지은 것 */
+var SETS=[
+['표현 1','격과 동사 연결',[
+['Я предпочита́ю холо́дную пого́{1}ду.','저는 추운 날씨를 더 좋아해요.','предпочита́ть 뒤에는 대격이 와요. холо́дная пого́да가 холо́дную пого́ду로 바뀌어요.'],
+['Кака́{5}я сего́дня хоро́шая пого́{5}да!','오늘 날씨가 정말 좋네요!','감탄문의 кака́я도 пого́да에 맞춰 여성형이에요.'],
+['Я хочу́ поблагодари́ть вас за по́{1}мощь.','도와주셔서 감사하다는 말씀을 드리고 싶어요.','поблагодари́ть + 대격(누구에게) + за + 대격(무엇에 대해)이에요.'],
+['Он скуча́л по свое́й де́{1}вушке.','그는 여자친구를 그리워했어요.','скуча́ть по + 여격이에요. 대격을 쓰지 않아요.'],
+['Помоги́{2}те мне, пожа́луйста. В но́мере не рабо́тает интерне́{1}т.','도와주세요. 방에 인터넷이 안 돼요.','помо́чь + 여격이라서 мне예요. в но́мере는 붙여 읽어요.'],
+['Дава́й погуля́ем ве́{3}чером, у меня́ есть немно́го вре́{1}мени.','저녁에 산책하자, 나 시간이 조금 있어.','немно́го + 생격이라서 вре́мени예요.']]],
+['표현 2','시간 표현과 발음',[
+['Я зако́нчу рабо́ту че́рез де́сять мину́{1}т.','저는 10분 뒤에 일을 끝낼 거예요.','че́рез + 대격은 "~ 뒤에"예요.'],
+['Она́ прочита́ла э́ту кни́гу за два дня́{1}.','그녀는 이 책을 이틀 만에 다 읽었어요.','за + 대격은 "~ 만에"예요. 걸린 시간을 말해요.'],
+['Библиоте́ка рабо́тает до восьми́ часо́{1}в.','도서관은 8시까지 해요.','до + 생격은 "~까지"예요. 숫자도 во́семь에서 восьми́로 바뀌어요.'],
+['Где́{2} нахо́дится ваш оте́ль?','당신의 호텔은 어디에 있나요?','оте́ль의 ль은 부드럽게 끝내요.'],
+['В про́шлом году́{3} она́ жила́ в Москве́{1}.','작년에 그녀는 모스크바에 살았어요.','в про́шлом은 "ф"로 붙여 읽고, жила́는 끝을 세게 읽어요.'],
+['Ра́зве ты не зна́{3}л об э́том?','설마 이걸 몰랐어?','ра́зве는 놀라거나 믿기 어려울 때 써요.']]],
+['듣기 1','안내와 알림',[
+['Уважа́емые пассажи́{2}ры! По́езд отправля́ется с тре́тьей платфо́{1}рмы.','승객 여러분! 열차는 3번 승강장에서 출발합니다.','отправля́ться с + 생격으로 출발하는 승강장을 말해요.'],
+['Экску́рсия начнётся в де́сять часо́в утра́{1}.','견학은 오전 10시에 시작합니다.','시각 뒤의 утра́는 "오전"이에요.'],
+['За́втра бу́дет па́{3}смурно, но без дождя́{1}.','내일은 흐리지만 비는 오지 않겠습니다.','без + 생격이라서 дождя́예요.'],
+['Музе́й закры́т по понеде́{1}льникам.','박물관은 월요일마다 쉽니다.','по + 여격 복수는 "~요일마다"예요.'],
+['Конце́рт перенесли́ на сле́дующую пя́{1}тницу.','공연은 다음 주 금요일로 옮겨졌습니다.','перенести́ на + 대격은 "~로 옮기다"예요.'],
+['Е́сли у вас есть вопро́{3}сы, позвони́те нам по телефо́{1}ну.','궁금한 점이 있으면 저희에게 전화해 주세요.','позвони́ть + 여격이라서 нам이에요.']]],
+['듣기 2','일상 대화',[
+['Ты уже́ купи́{3}л биле́ты?','너 표 벌써 샀어?','물어보는 핵심인 купи́л에서만 올리고, биле́ты는 낮게 읽어요.'],
+['Во ско́{2}лько мы встреча́емся?','우리 몇 시에 만나?','во ско́лько는 한 단어처럼 붙여 읽어요.'],
+['Я бы с удово́{3}льствием, но за́втра я рабо́{1}таю.','정말 그러고 싶은데, 내일은 일해.','초대를 부드럽게 거절할 때 써요.'],
+['Я е́ду на метро́{1}. А ты́{4}?','나는 지하철로 가. 너는?','метро́는 모양이 바뀌지 않아요.'],
+['К сожале́{3}нию, врач сего́дня не принима́{1}ет.','안타깝지만 오늘은 의사 선생님이 진료하지 않으세요.','принима́ть는 여기서 "진료하다"예요.'],
+['Вы не ска́{3}жете, как дойти́ до метро́?','지하철역까지 어떻게 가는지 알려 주시겠어요?','дойти́ до + 생격이에요. Вы не ска́жете로 물으면 공손해요.']]]
+].map(function(x,n){return {name:x[0],note:x[1],list:x[2].map(function(a,i){
+  return {id:'T'+(n+1)+'-'+(i+1),show:a[0],text:a[0].replace(/\u0301|\{\d\}/g,''),ko:a[1],tip:a[2]}})}});
+var SAYS=[],ALL=SETS.reduce(function(a,x){return a.concat(x.list)},[]);
+/* 억양(ИК): 화살표와 읽는 법 */
+var IK={1:['↘','평서문. 표시한 글자에서 소리를 내려요.'],2:['↘','의문사 질문, 부탁, 부르는 말. 표시한 글자를 힘주어 읽고 바로 내려요.'],
+  3:['↗','네·아니요로 답하는 질문이나 문장 중간. 표시한 글자에서 확 올려요.'],4:['↘↗','"너는?"처럼 되묻는 말. 낮췄다가 끝까지 올려요.'],
+  5:['↗','감탄. 첫 표시에서 올리고 두 번째 표시에서 내려요.']};
 
 /* ── 저장 ── */
 var KEY='ru-cards-practice-v1', S={limit:5,prog:{},log:[]}, saveOk=true;
 try{var old=JSON.parse(localStorage.getItem(KEY)); if(old&&old.prog&&old.log)S=old}catch(e){}
+function pickSet(n){S.set=SETS[n]?n:0;SAYS=SETS[S.set].list}
+pickSet(S.set);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch(e){saveOk=false}}
 
 /* ── 날짜: 밤 12시에 하루가 바뀐다 ── */
@@ -118,21 +155,32 @@ function home(){if(location.hash)history.length>1&&entered?history.back():locati
 var entered=false;
 function top(title){return h('div',{class:'top'},btn('← 처음으로',home),h('span',{class:'sub',text:title}))}
 
-/* 강세 부호(U+0301)가 붙은 글자를 표시로 바꾼다 */
-function stress(tag,text,props){var e=h(tag,props);text.split(/(.\u0301)/).forEach(function(x){if(x)e.append(x[1]==='\u0301'?h('span',{class:'st',text:x[0]}):x)});return e}
-
+/* 강세(U+0301, ё)와 억양의 중심({번호})을 색과 밑줄로 바꾼다 */
+function stress(tag,text,props){
+  var e=h(tag,props),five=0;
+  text.split(/(.\u0301?\{\d\}|.\u0301|[ёЁ])/).forEach(function(x,i){
+    if(!x)return; if(i%2===0){e.append(x);return}
+    var k=(x.match(/\{(\d)\}/)||[])[1];
+    e.append(k?h('span',{class:'ik','data-ik':k+(k==='5'&&five++?'↘':IK[k][0]),text:x[0]}):h('span',{class:'st',text:x[0]}))});
+  return e;
+}
+function ikGuide(text){
+  var seen=[];(text.match(/\{\d\}/g)||[]).forEach(function(x){if(seen.indexOf(x[1])<0)seen.push(x[1])});
+  return h('ul',{class:'guide'},...seen.map(function(k){return h('li',{},h('b',{text:'ИК-'+k+' '}),IK[k][1])}));
+}
 /* ── 듣기 ── */
 var synth=window.speechSynthesis, keep;
 function voice(){var v=synth?synth.getVoices().filter(function(x){return /^ru([-_]|$)/i.test(x.lang)}):[];
   return v.filter(function(x){return x.localService})[0]||v[0]}
 if(synth)synth.getVoices();
-function speak(text,rate,out,after){
+function speak(text,rate,out,after,auto){
   if(!synth){out('이 브라우저는 읽어 주기를 지원하지 않아요.','bad');return}
   stopSound();
   var u=new SpeechSynthesisUtterance(text),v=voice(),on=false; keep=u; u.lang='ru-RU'; u.rate=rate||1; if(v)u.voice=v;
   u.onstart=function(){on=true;out('')};
   u.onend=function(){if(keep===u&&after)after()};
-  u.onerror=function(e){if(keep===u&&e.error!=='canceled'&&e.error!=='interrupted')out('소리를 내지 못했어요. 다시 눌러 주세요.','bad')};
+  u.onerror=function(e){if(auto&&e.error==='not-allowed'){on=true;return} // 화면을 한 번도 누르지 않았으면 브라우저가 막는다
+    if(keep===u&&e.error!=='canceled'&&e.error!=='interrupted')out('소리를 내지 못했어요. 다시 눌러 주세요.','bad')};
   setTimeout(function(){if(!on&&keep===u)out('소리가 나오지 않아요. 폰에 러시아어 음성이 있는지 확인해 주세요.','bad')},5000);
   synth.speak(u);
 }
@@ -200,8 +248,9 @@ function compare(target,said){
 function stopMic(){if(mic){var m=mic;mic=null;m.stop()}}
 
 /* ── 처음 화면 ── */
+function saidIn(list){var t=day(),m={};S.log.forEach(function(l){if(l.k==='say'&&day(0,l.t)===t)m[l.id]=1});return list.filter(function(s){return m[s.id]}).length}
 function viewHome(){
-  var due=dueCards().length,did=doneToday('card'),left=Math.min(due,Math.max(0,S.limit-did)),said=doneToday('say'),made=Object.keys(takes).length;
+  var due=dueCards().length,did=doneToday('card'),left=Math.min(due,Math.max(0,S.limit-did)),said=saidIn(SAYS),made=Object.keys(takes).length;
   show(h('h1',{text:'러시아어 카드'}),
     h('p',{class:'sub',text:'연습용 자료예요. 아직 학습 시트와 연결되지 않았어요.'}),
     !saveOk&&h('p',{class:'bad',text:'이 브라우저에 기록을 저장하지 못했어요. 앱을 닫으면 기록이 사라져요.'}),
@@ -210,12 +259,13 @@ function viewHome(){
       h('div',{class:'row',role:'group','aria-label':'하루 개수'},...[5,10,20].map(function(n){var b=btn('하루 '+n+'개',function(){S.limit=n;save();viewHome()});b.setAttribute('aria-pressed',String(S.limit===n));return b})),
       left?btn('카드 시작',function(){extra=0;go('cards')},'main wide'):due?btn('5개 더 하기',function(){extra=5;go('cards')},'wide'):null),
     h('section',{},h('h2',{text:'2. 따라 말하기'}),
-      h('p',{class:'sub',text:said?'오늘 '+SAYS.length+'문장 중 '+said+'문장 했어요.':SAYS.length+'문장, 5분쯤 걸려요. 밑줄 친 글자를 세게 읽으면 돼요.'}),
-      btn(said&&said<SAYS.length?'이어서 말하기':said?'다시 말하기':'말하기 시작',function(){go('say')},'main wide')),
+      h('p',{class:'sub',text:'한 묶음에 '+SAYS.length+'문장이에요. 초록 밑줄은 세게 읽는 글자, 숫자와 화살표는 억양(ИК)이에요.'}),
+      h('div',{class:'sets',role:'group','aria-label':'문장 묶음'},...SETS.map(function(x,n){var d=saidIn(x.list),b=btn('',function(){pickSet(n);save();viewHome()});
+        b.append(h('span',{text:x.name}),h('small',{text:x.note+(d?' · 오늘 '+d+'/'+x.list.length:'')}));b.setAttribute('aria-pressed',String(S.set===n));return b})),      btn(said&&said<SAYS.length?'이어서 말하기':said?'다시 말하기':'말하기 시작',function(){go('say')},'main wide')),
     made>0&&h('section',{},h('h2',{text:'오늘 녹음 '+made+'개'}),
       h('p',{class:'sub',text:'앱을 닫으면 사라져요. 제미나이에게 들려주려면 파일로 모아 두세요.'}),btn('녹음 모으기',function(){go('takes')},'wide')),
     S.log.length>0&&h('p',{class:'sub',style:'margin-top:20px'},btn('연습 기록 지우기',function(){
-      if(confirm('이 폰에 있는 연습 기록을 모두 지울까요? 되돌릴 수 없어요.')){S={limit:S.limit,prog:{},log:[]};save();viewHome()}})));
+      if(confirm('이 폰에 있는 연습 기록을 모두 지울까요? 되돌릴 수 없어요.')){S={limit:S.limit,set:S.set,prog:{},log:[]};save();viewHome()}})));
 }
 
 /* ── 단어 카드 ── */
@@ -243,6 +293,7 @@ function viewCard(open){
     q.again?btn('다시 봤어요',function(){grade('seen')},'main wide'):
     h('div',{class:'grades'},g('전혀 몰라요','1~2일 뒤','no'),g('기억나지만 다시','약 '+STEP[p.stage]+'일 뒤','ok'),g('완전히 외웠어요','그만 보기','done')),
     undo&&!open&&h('div',{style:'margin-top:8px'},btn('방금 답 되돌리기',back)));
+  if(!open)speak(c.word,1,msg,null,true);
 }
 function back(){
   var u=undo;undo=null;queue=u.queue;cnt=u.cnt;
@@ -295,24 +346,26 @@ function viewSay(){
   });
   if(!SR)stt.disabled=true;
   function next(k){S.log.push({t:Date.now(),k:'say',id:s.id,g:k});save();at++;viewSay()}
-  show(top('따라 말하기 '+(at+1)+' / '+SAYS.length),
-    h('section',{},stress('h1',s.show,{class:'ru',lang:'ru'}),h('p',{class:'sub',text:s.ko}),stress('p',s.tip),
+  show(top(SETS[S.set].name+' · '+(at+1)+' / '+SAYS.length),
+    h('section',{},stress('h1',s.show,{class:'ru say',lang:'ru'}),h('p',{class:'sub',text:s.ko}),ikGuide(s.show),stress('p',s.tip),
       h('div',{class:'row'},btn('듣기',function(){speak(s.text,1,say)}),btn('천천히 듣기',function(){speak(s.text,0.7,say)})),out),
     h('section',{},rec,h('div',{style:'height:12px'}),recOut,mine,stt,
       h('p',{class:'sub',style:'margin:8px 0 0',text:SR?'참고용이에요. 목소리가 브라우저 회사 서버로 갈 수 있고, 숫자는 다르게 적힐 수 있어요.':'이 브라우저는 음성 인식을 지원하지 않아요.'}),h('div',{style:'height:8px'}),sttOut),
     h('div',{class:'row',style:'margin-top:14px'},btn('더 연습할래요',function(){next('more')},'wide'),btn('잘 됐어요',function(){next('good')},'wide')));
   if(takes[s.id]){mineView();rec.textContent='다시 녹음하기'}
+  speak(s.text,1,say,null,true);
 }
 function viewSayDone(){
   var made=Object.keys(takes).length;
-  show(top('따라 말하기'),h('section',{},h('h1',{text:'문장을 다 했어요'}),h('p',{class:'sub',text:made?'녹음 '+made+'개가 있어요. 앱을 닫으면 사라져요.':'이번에는 녹음한 문장이 없어요.'})),
-    h('div',{class:'row',style:'margin-top:14px'},made>0&&btn('녹음 모으기',function(){location.replace('#takes')},'main wide'),btn('처음으로',home,'wide')));
+  show(top('따라 말하기'),h('section',{},h('h1',{text:SETS[S.set].name+' 묶음을 다 했어요'}),h('p',{class:'sub',text:made?'녹음 '+made+'개가 있어요. 앱을 닫으면 사라져요.':'이번에는 녹음한 문장이 없어요.'})),
+    h('div',{class:'row',style:'margin-top:14px'},made>0&&btn('녹음 모으기',function(){location.replace('#takes')},'main wide'),
+      S.set+1<SETS.length&&btn('다음 묶음: '+SETS[S.set+1].name,function(){pickSet(S.set+1);save();startSay()},'wide'),btn('처음으로',home,'wide')));
 }
 
 /* ── 녹음 모으기 ── */
 var wavUrl=null;
 function viewTakes(){
-  var list=SAYS.filter(function(s){return takes[s.id]}),out=h('p',{role:'status',text:list.length?'파일을 만들고 있어요.':'모을 녹음이 없어요.'}),acts=h('div',{class:'row'}),g=gen;
+  var list=ALL.filter(function(s){return takes[s.id]}),out=h('p',{role:'status',text:list.length?'파일을 만들고 있어요.':'모을 녹음이 없어요.'}),acts=h('div',{class:'row'}),g=gen;
   show(top('녹음 모으기'),h('section',{},h('h1',{text:'오늘 녹음 '+list.length+'개'}),out,acts,
     h('ol',{},...list.map(function(s){return h('li',{lang:'ru',text:s.text})}))));
   if(!list.length)return;
