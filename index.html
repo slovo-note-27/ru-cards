@@ -80,8 +80,8 @@ var KEY='ru-cards-practice-v1', S={limit:5,prog:{},log:[]}, saveOk=true;
 try{var old=JSON.parse(localStorage.getItem(KEY)); if(old&&old.prog&&old.log)S=old}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch(e){saveOk=false}}
 
-/* ── 날짜: 새벽 4시에 하루가 바뀐다 ── */
-function day(add,t){var d=new Date(t||Date.now());d.setHours(d.getHours()-4);d.setDate(d.getDate()+(add||0));
+/* ── 날짜: 밤 12시에 하루가 바뀐다 ── */
+function day(add,t){var d=new Date(t||Date.now());d.setDate(d.getDate()+(add||0));
   return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 
 /* ── 복습 간격: 3→7→16→35일(±20%), 모르면 1~2일 뒤 ── */
