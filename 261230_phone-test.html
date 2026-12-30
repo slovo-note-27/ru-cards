@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>러시아어 앱 폰 시험</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#17211d;--sub:#5a6962;--line:#d5ddd9;--main:#0b6b50;--on:#fff;--ok:#0b6b50;--bad:#b3261e;--wait:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#111714;--card:#1a221e;--ink:#e8efeb;--sub:#a3b2aa;--line:#35413b;--main:#6fd3b0;--on:#06281d;--ok:#6fd3b0;--bad:#ff9d94;--wait:#f0c26b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:24px;line-height:1.3;margin:0 0 6px}
+h2{font-size:19px;margin:0 0 4px}
+p{margin:0 0 12px}
+.sub{color:var(--sub);font-size:15px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+.ru{font-size:21px;line-height:1.45;margin:0 0 12px}
+label{display:block;font-size:15px;color:var(--sub);margin-bottom:4px}
+select,button,textarea{font:inherit;color:inherit}
+select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:12px}
+textarea{font-size:14px;height:210px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button{min-height:48px;padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer}
+button.main{background:var(--main);color:var(--on);border-color:var(--main);font-weight:600}
+button[aria-pressed=true]{border-color:var(--main);box-shadow:inset 0 0 0 1px var(--main);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+audio{width:100%;margin-bottom:12px}
+.out{font-size:15px;margin-bottom:12px;white-space:pre-line}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.wait{color:var(--wait)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>러시아어 앱 폰 시험</h1>
+<p class="sub">1번부터 차례로 눌러 보고, 맨 아래 결과를 복사해 주세요. 3분쯤 걸립니다. 녹음은 이 화면 안에만 있고, 닫으면 사라집니다.</p>
+
+<label for="sentence">시험할 문장</label>
+<select id="sentence">
+<option>Вчера была хорошая погода.</option>
+<option>Зимой бабушка использовала балкон как холодильник.</option>
+<option>Тогда на улице был сильный ветер.</option>
+<option>Отцы и дети живут в отеле.</option>
+</select>
+
+<section>
+<h2>1. 러시아어 듣기</h2>
+<p class="ru" lang="ru" data-ru></p>
+<label for="voice">목소리</label>
+<select id="voice"></select>
+<div class="row"><button class="main" id="say">듣기</button><button id="slow">천천히 듣기</button></div>
+<div class="out" id="ttsOut" role="status"></div>
+<div class="row" data-ask="tts"><button data-v="자연스러움">자연스러워요</button><button data-v="어색함">어색해요</button><button data-v="안 들림">안 들려요</button></div>
+</section>
+
+<section>
+<h2>2. 녹음하고 다시 듣기</h2>
+<p class="ru" lang="ru" data-ru></p>
+<div class="row"><button class="main" id="rec">녹음 시작</button></div>
+<div class="out" id="recOut" role="status"></div>
+<audio id="recPlay" controls hidden></audio>
+<div class="row" data-ask="rec"><button data-v="잘 들림">잘 들려요</button><button data-v="작거나 끊김">작거나 끊겨요</button><button data-v="안 들림">안 들려요</button></div>
+</section>
+
+<section>
+<h2>3. 음성 인식</h2>
+<p class="sub">누르면 목소리가 브라우저 회사(구글 등)의 서버로 전송될 수 있습니다. 원하지 않으면 건너뛰세요.</p>
+<p class="ru" lang="ru" data-ru></p>
+<div class="row"><button class="main" id="stt">말하기 시작</button></div>
+<div class="out" id="sttOut" role="status"></div>
+<div class="row" data-ask="stt"><button data-v="말한 대로 적힘">말한 대로 적혔어요</button><button data-v="다르게 적힘">다르게 적혔어요</button></div>
+</section>
+
+<section>
+<h2>4. 녹음과 음성 인식 동시에</h2>
+<p class="sub">폰에 따라 둘 중 하나만 될 수 있어서 확인합니다. 이것도 목소리가 서버로 전송될 수 있습니다.</p>
+<p class="ru" lang="ru" data-ru></p>
+<div class="row"><button class="main" id="both">동시에 시작</button></div>
+<div class="out" id="bothOut" role="status"></div>
+<audio id="bothPlay" controls hidden></audio>
+</section>
+
+<section>
+<h2>결과</h2>
+<p class="sub">복사해서 클로드 코드에 붙여 주세요. 녹음 파일은 들어가지 않습니다.</p>
+<textarea id="report" readonly aria-label="시험 결과"></textarea>
+<div class="row"><button class="main" id="copy">결과 복사</button></div>
+<div class="out" id="copyOut" role="status"></div>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var synth=window.speechSynthesis;
+var res={}, ask={}, busy=null, voices=[];
+var MAX=20000; // 녹음·인식은 최대 20초
+
+function text(){return $('sentence').value}
+function out(id,msg,cls){$(id).textContent=msg;$(id).className='out '+(cls||'')}
+function report(){
+  var L=['[폰 시험 결과]',
+  '보안 연결: '+(window.isSecureContext?'예':'아니요'),
+  '1 듣기: '+(res.tts||'안 해 봄')+' / 느낌: '+(ask.tts||'-'),
+  '  러시아어 목소리: '+(voices.length?voices.map(function(v){return v.name+(v.localService?'(폰 안)':'(인터넷)')}).join(', '):'없음'),
+  '2 녹음: '+(res.rec||'안 해 봄')+' / 느낌: '+(ask.rec||'-'),
+  '3 인식: '+(res.stt||'안 해 봄')+' / 느낌: '+(ask.stt||'-'),
+  '4 동시에: '+(res.both||'안 해 봄'),
+  '브라우저: '+navigator.userAgent];
+  $('report').value=L.join('\n');
+}
+function setRes(k,v){res[k]=v;report()}
+
+/* 문장 */
+function showText(){document.querySelectorAll('[data-ru]').forEach(function(e){e.textContent=text()})}
+$('sentence').onchange=showText; showText();
+
+/* 느낌 버튼 */
+document.querySelectorAll('[data-ask]').forEach(function(row){
+  row.querySelectorAll('button').forEach(function(b){
+    b.setAttribute('aria-pressed','false');
+    b.onclick=function(){
+      row.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});
+      ask[row.dataset.ask]=b.dataset.v; report();
+    };
+  });
+});
+
+/* 1. 듣기 */
+function loadVoices(){
+  if(!synth)return;
+  voices=synth.getVoices().filter(function(v){return /^ru([-_]|$)/i.test(v.lang)});
+  var old=$('voice').value; $('voice').textContent='';
+  if(!voices.length)$('voice').add(new Option('폰 기본 목소리로 시도',''));
+  voices.forEach(function(v){$('voice').add(new Option(v.name+(v.localService?'':' (인터넷 필요)'),v.voiceURI))});
+  if(voices.some(function(v){return v.voiceURI===old}))$('voice').value=old;
+  report();
+}
+var ttsTimer;
+function say(rate){
+  if(!synth){out('ttsOut','이 브라우저는 읽어 주기를 지원하지 않습니다.','bad');setRes('tts','지원 안 함');return}
+  clearTimeout(ttsTimer); synth.cancel();
+  var u=new SpeechSynthesisUtterance(text()), started=false;
+  u.lang='ru-RU'; u.rate=rate;
+  var v=voices.filter(function(x){return x.voiceURI===$('voice').value})[0]; if(v)u.voice=v;
+  u.onstart=function(){started=true;clearTimeout(ttsTimer);out('ttsOut','읽는 중입니다.','wait')};
+  u.onend=function(){if(started){out('ttsOut','다 읽었습니다. 어떻게 들렸는지 골라 주세요.','ok');setRes('tts','됨'+(v?' ('+v.name+')':' (기본 목소리)'))}};
+  u.onerror=function(e){if(e.error==='canceled'||e.error==='interrupted')return;clearTimeout(ttsTimer);out('ttsOut','읽지 못했습니다. ('+e.error+')','bad');setRes('tts','실패 '+e.error)};
+  out('ttsOut','준비 중입니다.','wait');
+  ttsTimer=setTimeout(function(){if(!started){out('ttsOut','5초 동안 소리가 시작되지 않았습니다. 폰에 러시아어 음성이 없을 수 있습니다.','bad');setRes('tts','시작 안 됨')}},5000);
+  say.u=u; synth.speak(u);
+}
+$('say').onclick=function(){say(1)}; $('slow').onclick=function(){say(.7)};
+if(synth){loadVoices(); if(synth.addEventListener)synth.addEventListener('voiceschanged',loadVoices); setTimeout(loadVoices,1500)}
+else $('voice').add(new Option('지원 안 함',''));
+
+/* 녹음 */
+function micError(e){
+  var m={NotAllowedError:'마이크 권한이 거부됐습니다. 주소창 옆 설정에서 마이크를 허용해 주세요.',NotFoundError:'마이크를 찾지 못했습니다.',NotReadableError:'다른 앱이 마이크를 쓰고 있습니다.'};
+  return m[e.name]||e.message||String(e);
+}
+function record(){ // 마이크를 켜고 {stop, done}을 돌려준다
+  if(!navigator.mediaDevices||!window.MediaRecorder)return Promise.reject(new Error(window.isSecureContext?'이 브라우저는 녹음을 지원하지 않습니다.':'보안 연결(https)이 아니라서 마이크를 쓸 수 없습니다.'));
+  return navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){
+    try{
+      var type=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0];
+      var r=new MediaRecorder(s,type?{mimeType:type}:{}), parts=[], t0=Date.now();
+      var done=new Promise(function(ok,no){
+        r.ondataavailable=function(e){if(e.data.size)parts.push(e.data)};
+        r.onerror=function(e){s.getTracks().forEach(function(t){t.stop()});no(e.error||new Error('녹음 오류'))};
+        r.onstop=function(){s.getTracks().forEach(function(t){t.stop()});ok({blob:new Blob(parts,{type:r.mimeType}),sec:(Date.now()-t0)/1000})};
+      });
+      r.start();
+      return {done:done,stop:function(){if(r.state!=='inactive')r.stop()}};
+    }catch(e){s.getTracks().forEach(function(t){t.stop()});throw e}
+  });
+}
+function loudness(blob){ // 실제로 소리가 담겼는지 가장 큰 소리(0~100)를 잰다. 못 재면 null
+  var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return Promise.resolve(null);
+  var c=new AC();
+  return blob.arrayBuffer().then(function(b){return c.decodeAudioData(b)}).then(function(a){
+    var d=a.getChannelData(0),m=0; for(var i=0;i<d.length;i++){var x=Math.abs(d[i]);if(x>m)m=x}
+    return Math.round(m*100);
+  }).catch(function(){return null}).then(function(v){c.close();return v});
+}
+function describe(x){
+  return loudness(x.blob).then(function(p){
+    var ok=x.blob.size>0&&(p===null||p>=2);
+    return {ok:ok,msg:(ok?'됨':'소리가 담기지 않음')+', '+x.sec.toFixed(1)+'초, '+Math.round(x.blob.size/1024)+'KB, 크기 '+(p===null?'못 잼':p)+', '+(x.blob.type||'형식 모름')};
+  });
+}
+function play(id,blob){var a=$(id);if(a.src)URL.revokeObjectURL(a.src);a.src=URL.createObjectURL(blob);a.hidden=false}
+
+/* 인식 */
+var sttMsg={'not-allowed':'마이크 또는 음성 인식 권한이 거부됐습니다.','service-not-allowed':'이 브라우저에서 음성 인식이 막혀 있습니다.','network':'음성 인식 서버에 연결하지 못했습니다.','no-speech':'말소리를 듣지 못했습니다.','audio-capture':'마이크를 쓰지 못했습니다.','language-not-supported':'러시아어 인식을 지원하지 않습니다.'};
+function listen(onText){
+  if(!SR)return {done:Promise.resolve({err:'지원 안 함',msg:'이 브라우저는 음성 인식을 지원하지 않습니다. 크롬으로 열어 주세요.'}),stop:function(){}};
+  var r=new SR(), said='', err='';
+  r.lang='ru-RU'; r.interimResults=true; r.maxAlternatives=1;
+  var done=new Promise(function(ok){
+    r.onresult=function(e){said='';for(var i=0;i<e.results.length;i++)said+=e.results[i][0].transcript;onText(said)};
+    r.onerror=function(e){err=e.error};
+    r.onend=function(){ok({said:said.trim(),err:said?'':(err||'결과 없음'),msg:sttMsg[err]||('결과가 없습니다.'+(err?' ('+err+')':''))})};
+    try{r.start()}catch(e){ok({said:'',err:e.name,msg:e.message})}
+  });
+  return {done:done,stop:function(){try{r.stop()}catch(e){}}};
+}
+
+/* 버튼 공통: 한 번 누르면 시작, 다시 누르면 끝 */
+var buttons={rec:'녹음 시작',stt:'말하기 시작',both:'동시에 시작'};
+function begin(id,stop){
+  busy={id:id,stop:stop,timer:setTimeout(stop,MAX)};
+  Object.keys(buttons).forEach(function(k){$(k).disabled=k!==id});
+  $(id).textContent='끝내기';
+}
+function finish(){
+  if(busy)clearTimeout(busy.timer); busy=null;
+  Object.keys(buttons).forEach(function(k){$(k).disabled=false;$(k).textContent=buttons[k]});
+}
+function lock(id){if(synth)synth.cancel();Object.keys(buttons).forEach(function(k){$(k).disabled=true})}
+function toggle(id,start){$(id).onclick=function(){if(busy){busy.stop();return}lock(id);start()}}
+
+toggle('rec',function(){
+  out('recOut','마이크를 켜는 중입니다. 권한을 물으면 허용해 주세요.','wait');
+  record().then(function(r){
+    begin('rec',r.stop); out('recOut','녹음 중입니다. 문장을 읽고 끝내기를 누르세요.','wait');
+    return r.done.then(function(x){play('recPlay',x.blob);return describe(x)});
+  }).then(function(d){out('recOut',d.ok?'녹음됐습니다. 아래에서 다시 들어 보세요.':'녹음 파일에 소리가 없습니다.',d.ok?'ok':'bad');setRes('rec',d.msg)})
+  .catch(function(e){out('recOut',micError(e),'bad');setRes('rec','실패 '+e.name)}).then(finish);
+});
+
+toggle('stt',function(){
+  out('sttOut','듣는 중입니다. 문장을 읽어 주세요.','wait');
+  var l=listen(function(t){out('sttOut','들린 말: '+t,'wait')});
+  begin('stt',l.stop);
+  l.done.then(function(x){
+    out('sttOut',x.said?'들린 말: '+x.said:x.msg,x.said?'ok':'bad');
+    setRes('stt',x.said?'됨, 문장 "'+text()+'" → "'+x.said+'"':'실패 '+x.err);
+  }).then(finish);
+});
+
+toggle('both',function(){
+  out('bothOut','마이크를 켜는 중입니다.','wait');
+  record().then(function(r){
+    out('bothOut','녹음하며 듣는 중입니다. 문장을 읽고 끝내기를 누르세요.','wait');
+    var l=listen(function(t){out('bothOut','들린 말: '+t,'wait')});
+    begin('both',function(){l.stop();r.stop()});
+    return Promise.all([r.done.then(function(x){play('bothPlay',x.blob);return describe(x)}),
+      Promise.race([l.done,r.done.then(function(){return new Promise(function(ok){setTimeout(function(){ok({said:'',err:'응답 없음',msg:'음성 인식이 응답하지 않았습니다.'})},5000)})})])]);
+  }).then(function(a){
+    var d=a[0],x=a[1];
+    out('bothOut','녹음: '+(d.ok?'됐습니다.':'소리가 없습니다.')+'\n인식: '+(x.said||x.msg),d.ok&&x.said?'ok':'bad');
+    setRes('both','녹음 '+d.msg+' / 인식 '+(x.said?'됨 "'+x.said+'"':'실패 '+x.err));
+  }).catch(function(e){out('bothOut',micError(e),'bad');setRes('both','실패 '+e.name)}).then(finish);
+});
+
+/* 복사 */
+$('copy').onclick=function(){
+  report(); var t=$('report');
+  function old(){t.focus();t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}
+    out('copyOut',ok?'복사했습니다.':'자동 복사가 안 됩니다. 위 글을 길게 눌러 복사해 주세요.',ok?'ok':'bad')}
+  if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(function(){out('copyOut','복사했습니다.','ok')},old);else old();
+};
+report();
+})();
+</script>
+</body>
+</html>
