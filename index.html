@@ -55,7 +55,7 @@ details{margin:0 0 12px}summary{cursor:pointer;min-height:44px;display:flex;alig
 .guide{list-style:none;margin:0 0 12px;padding:0;font-size:15px}.guide b{color:var(--warn)}
 label{display:block;margin:8px 0 4px;font-weight:600}input,textarea{font:inherit;color:inherit;background:var(--bg);width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--sub);border-radius:8px;margin-bottom:12px}
 mark{background:none;color:var(--warn);font-weight:700;text-decoration:underline}
-textarea{resize:vertical;line-height:1.5}.w.kept{border-bottom:3px solid var(--main);border-radius:0}
+textarea{resize:vertical;line-height:1.5}.w:disabled{opacity:1}.w.kept{border-bottom:3px solid var(--main);border-radius:0}
 </style>
 </head>
 <body>
@@ -372,7 +372,7 @@ function sync(){
     var wait={};S.out.forEach(function(e){wait[e.id]=1});
     d.cards.forEach(function(c){if(!wait[c.id])S.prog[c.id]=c.p;delete c.p});
     if(d.v>=3){var on={},pr={};d.says.forEach(function(x){var p=wait[x.id]?S.sayProg[x.id]:x.p;if(x.on)on[x.id]=1;if(p)pr[x.id]=p});S.sayOn=on;S.sayProg=pr}
-    S.sheet={cards:d.cards,says:d.says,v:d.v||1,ask:d.ask||0,reads:d.reads||0,at:Date.now()};useData();save();return true;
+    S.sheet={cards:d.cards,says:d.says,v:d.v||1,ask:d.ask||0,reads:d.reads||0,mine:d.mine||[],at:Date.now()};useData();save();return true;
   }).catch(function(){linkErr=ERR.net;return false}).then(function(ok){busy=false;return ok});
 }
 function syncHome(){sync().then(function(ok){if(!location.hash&&LINK){var y=window.scrollY;viewHome();window.scrollTo(0,y)}return ok})}
@@ -535,6 +535,9 @@ function viewHome(){
     canRead()&&h('section',{},h('h2',{text:'3. 글 읽기'}),
       h('p',{class:'sub',text:'문제집, 안내문, 메신저 글을 붙여 넣고 모르는 단어를 누르세요.'+(S.sheet.reads?' 설명을 기다리는 단어가 '+S.sheet.reads+'개 있어요.':'')}),
       btn(S.read&&S.read.text?'읽던 글 이어 보기':'글 붙여 넣기',function(){go('read')},'wide')),
+    canTalk()&&h('section',{},h('h2',{text:'4. 번역'}),
+      h('p',{class:'sub',text:'하고 싶은 말을 러시아어로 옮기거나, 내가 쓴 러시아어를 확인하세요. 담은 문장은 따라 말하기에 나와요.'}),
+      btn('번역하기',function(){go('talk')},'wide')),
     made>0&&h('section',{},h('h2',{text:'오늘 녹음 '+made+'개'}),
       h('p',{class:'sub',text:'앱을 닫으면 사라져요. 제미나이에게 들려주려면 파일로 모아 두세요.'}),btn('녹음 모으기',function(){go('takes')},'wide')),
     h('p',{class:'sub',style:'margin:20px 0 0'},btn('학습 시트 연결',function(){go('link')})),
@@ -822,6 +825,63 @@ function viewPaste(){
     h('label',{for:'t',style:'margin-top:16px',text:'직접 넣기'}),area,btn('글 펼치기',open,'wide'),out));
 }
 
+/* ── 번역 ── */
+/* 한국어를 쓰면 러시아어로, 러시아어를 쓰면 한국어로 옮긴다. 담은 문장은 검토가 끝나면 따라 말하기에 나온다 */
+var talkMax=300;
+function canTalk(){return !!(LINK&&S.sheet&&S.sheet.v>=5)}
+function ask(body){
+  return fetch(LINK.url,{method:'POST',body:JSON.stringify(Object.assign({key:LINK.key},body))}).then(function(r){return r.json()},function(){throw new Error(ERR.net)})
+    .then(function(d){if(!d.ok)throw new Error(d.error==='server'?'번역하지 못했어요. 잠시 뒤 다시 해 주세요.':ERR[d.error]||ERR.server);return d});
+}
+function viewTalk(){
+  if(!canTalk()){show(top('번역'),h('section',{},h('h1',{text:'번역'}),h('p',{class:'sub',text:'학습 시트와 연결한 뒤에 쓸 수 있어요.'})));return}
+  var g=gen,area=h('textarea',{id:'t',rows:'3',maxlength:String(talkMax)}),out=h('p',{role:'status'}),res=h('div'),list=h('div');
+  area.value=S.talk?S.talk.text:'';
+  function say(t,bad){out.textContent=t;out.className=bad?'bad':''}
+  var run=btn('번역하기',function(){
+    var x=area.value.trim(),ko=(x.match(/[가-힣]/g)||[]).length,ru=(x.match(/[а-яё]/gi)||[]).length;
+    if(!ko&&!ru){say('한국어나 러시아어 문장을 써 주세요.',true);return}
+    var to=ko>=ru?'ru':'ko';
+    stopSound();run.disabled=true;res.replaceChildren();say('번역하고 있어요.');
+    ask({tr:{x:x,to:to}}).then(function(d){
+      S.talk={text:x,to:to,ru:to==='ru'?d.ru:x,ko:to==='ru'?x:d.ko,back:d.back||'',id:'N-'+Date.now().toString(36)};save();
+      if(g===gen){say('');result()}
+    }).catch(function(e){if(g===gen)say(e.message,true)}).then(function(){run.disabled=false});
+  },'main wide');
+  function waiting(id){return S.out.some(function(e){return e.k==='make'&&e.id===id})}
+  function result(){
+    var t=S.talk;if(!t||!t.ru){res.replaceChildren();return}
+    var check=t.to==='ko',msg=h('div',{class:'out',role:'status'}),want=check&&h('input',{id:'w',type:'text',maxlength:String(talkMax),value:t.want||''});
+    function note2(x,cls){msg.textContent=x;msg.className='out '+(cls||'')}
+    if(want)want.oninput=function(){t.want=want.value};
+    res.replaceChildren(h('section',{},
+      check?h('p',{class:'sub',text:'이런 뜻으로 읽혀요'}):h('p',{class:'sub',text:'러시아어로는'}),
+      check?h('p',{class:'mean',text:t.ko}):h('p',{class:'ru',lang:'ru',text:t.ru}),
+      !check&&t.back&&h('p',{class:'sub',text:'다시 한국어로 옮기면: '+t.back}),
+      h('div',{class:'row'},btn('듣기',function(){speak(t.ru,1,note2)}),btn('천천히 듣기',function(){speak(t.ru,0.7,note2)}),btn('러시아어 복사',function(){
+        if(!navigator.clipboard){note2('복사하지 못했어요. 글자를 길게 눌러 복사해 주세요.','bad');return}
+        navigator.clipboard.writeText(t.ru).then(function(){note2('복사했어요.')},function(){note2('복사하지 못했어요. 글자를 길게 눌러 복사해 주세요.','bad')})})),msg,
+      !t.kept&&want&&h('label',{for:'w',text:'하려던 말과 다르면 한국어로 적어 주세요 (선택)'}),!t.kept&&want,
+      t.kept&&!waiting(t.id)?h('p',{class:'sub',text:'학습 시트에 담았어요.'}):
+      t.kept?btn('담은 것 빼기',function(){S.out=S.out.filter(function(e){return !(e.k==='make'&&e.id===t.id)});t.kept=0;save();result();mine()},'wide'):
+      btn('공부할래요',function(){t.kept=1;note('make',t.id,{ru:t.ru,ko:(t.want||'').trim()||t.ko,own:check?1:0});save();result();mine()},'main wide'),
+      h('p',{class:'sub',style:'margin:8px 0 0',text:check?'담으면 뮤즈가 틀린 곳을 고치고 이유를 적어 줘요.':'구글 번역이라 말투가 어색할 수 있어요. 담으면 뮤즈가 확인해요.'})));
+  }
+  /* 담은 문장과 검토 결과 */
+  function mine(){
+    var a=S.out.filter(function(e){return e.k==='make'}).reverse().map(function(e){return {ru:e.ru,ko:e.ko}}).concat(S.sheet.mine||[]);
+    list.replaceChildren(...(a.length?[h('section',{},h('h2',{text:'내 문장'}),h('p',{class:'sub',style:'margin:0',text:'확인이 끝난 문장은 따라 말하기에 나와요.'})),...a.map(function(x){
+      var now=plain(x.ru),fixed=x.done&&x.from&&x.from.trim()!==now.trim();
+      return h('section',{},stress('p',x.done?x.ru.replace(/\{\d\}/g,''):now,{lang:'ru',style:'margin:0 0 4px'}),h('p',{class:'sub',text:x.ko}),
+        fixed&&h('p',{class:'sub'},'처음 쓴 문장: ',h('span',{lang:'ru',text:x.from})),x.done&&x.tip&&stress('p',x.tip),
+        x.done?btn('듣기',function(){speak(now,1,function(t){if(t)say(t,true)})}):h('p',{class:'warn',style:'margin:0',text:'확인을 기다리고 있어요.'}))})]:[]));
+  }
+  result();mine();
+  show(top('번역'),h('section',{},h('h1',{text:'번역'}),h('p',{class:'sub',text:'한국어를 쓰면 러시아어로 옮기고, 러시아어를 쓰면 어떤 뜻인지 보여 줘요.'}),
+    h('label',{for:'t',text:'한두 문장씩 쓰세요'}),area,run,btn('지우기',function(){S.talk=null;save();area.value='';say('');result();area.focus()},'wide'),out),res,list);
+  run.style.marginBottom='8px';
+}
+
 /* ── 녹음 모으기 ── */
 var wavUrl=null;
 function viewTakes(){
@@ -842,7 +902,7 @@ function viewTakes(){
 /* ── 화면 이동 ── */
 function render(){
   gen++;stopSound();stopMic();player=null;
-  ({'#cards':startCards,'#say':startSay,'#known':viewKnown,'#read':viewRead,'#takes':viewTakes,'#link':viewLink}[location.hash]||viewHome)();
+  ({'#cards':startCards,'#say':startSay,'#known':viewKnown,'#read':viewRead,'#talk':viewTalk,'#takes':viewTakes,'#link':viewLink}[location.hash]||viewHome)();
   if(!location.hash)syncHome();
 }
 window.addEventListener('hashchange',function(){entered=true;render()});
