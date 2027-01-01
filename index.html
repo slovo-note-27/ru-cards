@@ -55,7 +55,7 @@ details{margin:0 0 12px}summary{cursor:pointer;min-height:44px;display:flex;alig
 .guide{list-style:none;margin:0 0 12px;padding:0;font-size:15px}.guide b{color:var(--warn)}
 label{display:block;margin:8px 0 4px;font-weight:600}input,textarea{font:inherit;color:inherit;background:var(--bg);width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--sub);border-radius:8px;margin-bottom:12px}
 mark{background:none;color:var(--warn);font-weight:700;text-decoration:underline}
-textarea{resize:vertical;line-height:1.5}.w:disabled{opacity:1}.w.kept{border-bottom:3px solid var(--main);border-radius:0}
+textarea{resize:vertical;line-height:1.5}.w:disabled{opacity:1}.odd,.odd .st{color:var(--warn);border-color:var(--warn);font-weight:600}.w.kept{border-bottom:3px solid var(--main);border-radius:0}
 </style>
 </head>
 <body>
@@ -605,7 +605,7 @@ function viewCard(open){
   }
   face=h('section',{class:'face'},stress('h1',c.show||c.word,{class:'word',lang:'ru'}),
     h('div',{class:'row',style:'justify-content:center'},btn('듣기',function(){speak(ruOnly(c.word),1,msg)}),open&&ruOnly(c.ex)&&btn('예문 듣기',function(){speak(ruOnly(c.ex),1,msg)})),out,
-    open&&h('div',{class:'back'},h('p',{class:'mean',text:c.mean}),cardInfo(c),c.ex&&h('p',{class:'ru',lang:'ru',text:c.ex}),c.exKo&&h('p',{class:'sub',text:c.exKo})));
+    open&&h('div',{class:'back'},h('p',{class:'mean',text:c.mean}),cardInfo(c),cardForms(c),c.ex&&h('p',{class:'ru',lang:'ru',text:c.ex}),c.exKo&&h('p',{class:'sub',text:c.exKo})));
   function g(label,note,k){var b=btn('',function(){grade(k)},'wide');b.append(h('span',{text:label}),h('small',{text:note}));return b}
   show(top(q.again?'몰랐던 카드 다시 보기':(total-queue.filter(function(x){return !x.again}).length+1)+' / '+total),face,
     !open?btn('뜻 보기',function(){viewCard(true)},'main wide'):
@@ -618,6 +618,20 @@ function viewCard(open){
 function cardInfo(c){
   var a=[['상',c.aspect],['격',c.gov],['낱말 풀이',c.parts]].filter(function(x){return x[1]});if(!a.length)return null;
   var d=h('dl',{class:'info'});a.forEach(function(x){d.append(h('dt',{text:x[0]}),h('dd',{text:x[1]}))});return d;
+}
+/* 자주 쓰는 변화형. 시트의 '변화형' 칸: "#기본형|종류" 아래에 "이름|형태"를 한 줄씩, 불규칙한 형태는 끝에 ! */
+function cardForms(c){
+  if(!c.forms)return null;
+  var box=h('details',{},h('summary',{text:'변화형 보기'})),d=null,odd=false;
+  c.forms.split('\n').forEach(function(l){
+    var a=l.split('|').map(function(x){return x.trim()});if(!a[1])return;
+    if(a[0].charAt(0)==='#'){box.append(h('p',{style:'margin:0 0 4px'},stress('b',a[0].slice(1),{lang:'ru'}),h('span',{class:'sub',text:' '+a[1]})));d=null;return}
+    if(!d){d=h('dl',{class:'info'});box.append(d)}
+    var hard=/!$/.test(a[1]);odd=odd||hard;
+    d.append(h('dt',{text:a[0]}),stress('dd',a[1].replace(/!$/,''),{lang:'ru',class:hard?'odd':null}));
+  });
+  if(odd)box.append(h('p',{class:'sub',text:'색이 다른 형태는 글자나 강세가 달라져서 틀리기 쉬워요.'}));
+  return box;
 }
 /* 시트의 "по указу+생격", "A/B" 같은 표기에서 읽을 러시아어만 남긴다 */
 function ruOnly(x){x=(x||'').replace(/\([^)]*\)/g,' ').replace(/[가-힣]+/g,' ').replace(/[+\/|>]/g,', ').replace(/\s+/g,' ').replace(/^[\s,.]+|[\s,]+$/g,'');return /[а-яё]/i.test(x)?x:''}
