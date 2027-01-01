@@ -53,8 +53,9 @@ audio{width:100%;margin-bottom:12px}
 details{margin:0 0 12px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--main);font-weight:600}summary::before{content:'▸';margin-right:8px}details[open] summary::before{content:'▾'}
 .info{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px;font-size:16px}.info dt{color:var(--sub)}.info dd{margin:0}
 .guide{list-style:none;margin:0 0 12px;padding:0;font-size:15px}.guide b{color:var(--warn)}
-label{display:block;margin:8px 0 4px;font-weight:600}input{font:inherit;color:inherit;background:var(--bg);width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--sub);border-radius:8px;margin-bottom:12px}
+label{display:block;margin:8px 0 4px;font-weight:600}input,textarea{font:inherit;color:inherit;background:var(--bg);width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--sub);border-radius:8px;margin-bottom:12px}
 mark{background:none;color:var(--warn);font-weight:700;text-decoration:underline}
+textarea{resize:vertical;line-height:1.5}.w.kept{border-bottom:3px solid var(--main);border-radius:0}
 </style>
 </head>
 <body>
@@ -371,7 +372,7 @@ function sync(){
     var wait={};S.out.forEach(function(e){wait[e.id]=1});
     d.cards.forEach(function(c){if(!wait[c.id])S.prog[c.id]=c.p;delete c.p});
     if(d.v>=3){var on={},pr={};d.says.forEach(function(x){var p=wait[x.id]?S.sayProg[x.id]:x.p;if(x.on)on[x.id]=1;if(p)pr[x.id]=p});S.sayOn=on;S.sayProg=pr}
-    S.sheet={cards:d.cards,says:d.says,v:d.v||1,ask:d.ask||0,at:Date.now()};useData();save();return true;
+    S.sheet={cards:d.cards,says:d.says,v:d.v||1,ask:d.ask||0,reads:d.reads||0,at:Date.now()};useData();save();return true;
   }).catch(function(){linkErr=ERR.net;return false}).then(function(ok){busy=false;return ok});
 }
 function syncHome(){sync().then(function(ok){if(!location.hash&&LINK){var y=window.scrollY;viewHome();window.scrollTo(0,y)}return ok})}
@@ -531,6 +532,9 @@ function viewHome(){
       sayLeft?btn('말하기 시작',function(){sayExtra=0;go('say')},'main wide'):pool?btn('5개 더 하기',function(){sayExtra=5;go('say')},'wide'):said&&sayPool(true).length?btn('오늘 한 문장 다시 하기',function(){sayExtra=5;go('say')},'wide'):null,
       addBox(),
       known>0&&h('p',{style:'margin:12px 0 0'},btn('외운 문장 '+known+'개',function(){go('known')}))),
+    canRead()&&h('section',{},h('h2',{text:'3. 글 읽기'}),
+      h('p',{class:'sub',text:'문제집, 안내문, 메신저 글을 붙여 넣고 모르는 단어를 누르세요.'+(S.sheet.reads?' 설명을 기다리는 단어가 '+S.sheet.reads+'개 있어요.':'')}),
+      btn(S.read&&S.read.text?'읽던 글 이어 보기':'글 붙여 넣기',function(){go('read')},'wide')),
     made>0&&h('section',{},h('h2',{text:'오늘 녹음 '+made+'개'}),
       h('p',{class:'sub',text:'앱을 닫으면 사라져요. 제미나이에게 들려주려면 파일로 모아 두세요.'}),btn('녹음 모으기',function(){go('takes')},'wide')),
     h('p',{class:'sub',style:'margin:20px 0 0'},btn('학습 시트 연결',function(){go('link')})),
@@ -730,6 +734,94 @@ function viewKnown(){
     ...list.map(function(s){return h('section',{},h('p',{lang:'ru',style:'margin:0 0 4px',text:s.text}),h('p',{class:'sub',text:s.ko}),btn('다시 연습하기',function(){S.sayProg[s.id]={g:'more',t:0};note('say',s.id,{g:'back',note:''});save();viewKnown();sync()}))}));
 }
 
+/* ── 글 읽기 ── */
+/* 붙여 넣은 글에서 모르는 단어를 누르면 짧은 뜻이 나오고, 담으면 그 문장과 함께 시트로 간다 */
+var means={},readMax=5000; // means: 찾아본 뜻. 앱을 닫으면 사라진다
+function canRead(){return !!(LINK&&S.sheet&&S.sheet.v>=4)}
+function norm(x){return x.toLowerCase().replace(/\u0301/g,'').replace(/ё/g,'е')}
+/* 글을 문장으로 나눈다. 사진에서 복사한 글은 줄 끝에서 끊긴 문장을 다시 잇는다 */
+function segments(x){
+  return x.replace(/\r/g,'').replace(/[\u00ad\u0301]/g,'').replace(/([а-яё])-[ \t]*\n[ \t]*(?=[а-яё])/g,'$1').replace(/([^.!?…:;\n])[ \t]*\n[ \t]*(?=[а-яё])/g,'$1 ')
+    .replace(/([.!?…]+["»”)]*)[ \t]+(?=["«„“(—–-]?[ \t]*[А-ЯЁA-Z0-9])/g,function(m,p,at,all){
+      var w=/([^\s.«"(]+)$/.exec(all.slice(Math.max(0,at-20),at)); // "А. С. Пушкин", "ул. Ленина"에서는 나누지 않는다
+      return p==='.'&&w&&(w[1].length<2||/^(ул|им|стр|пл|пер|руб|тел|рис|др|см|кв|корп|просп)$/i.test(w[1]))?m:p+'\n'})
+    .split('\n').map(function(l){return l.replace(/\s+/g,' ').trim()}).filter(Boolean);
+}
+/* 이미 앱에 있는 단어인지: 단어 카드의 모양 그대로, 또는 따라 말하기 문장에 나온 변화형 */
+function knownWord(w){
+  var k=norm(w),base='',mean='';
+  ALL.some(function(s){return (s.words||'').split('\n').some(function(l){var a=l.split('|');if(a[1]&&a[2]&&norm(a[0].trim())===k&&a[1].trim().indexOf(' ')<0){base=plain(a[1].trim());mean=a[2].trim();return true}})});
+  var c=CARDS.filter(function(x){var n=norm(x.word);return n===k||(base&&n===norm(base))})[0];
+  return c?{base:c.word,mean:c.mean,card:true}:base?{base:base,mean:mean}:null;
+}
+function lookUp(w,s){
+  return fetch(LINK.url,{method:'POST',body:JSON.stringify({key:LINK.key,look:{w:w,s:s}})}).then(function(r){return r.json()},function(){throw new Error(ERR.net)})
+    .then(function(d){if(!d.ok)throw new Error(d.error==='server'?'뜻을 찾지 못했어요.':ERR[d.error]||ERR.server);return {mean:d.mean,ko:d.ko}});
+}
+function viewRead(){
+  if(!canRead()){show(top('글 읽기'),h('section',{},h('h1',{text:'글 읽기'}),h('p',{class:'sub',text:'학습 시트와 연결한 뒤에 쓸 수 있어요.'})));return}
+  if(!S.read||!S.read.text){viewPaste();return}
+  var R=S.read,segs=segments(R.text),cur=null,boxes=[],lines=[],g=gen;
+  function phrase(i,a,b){
+    var w=lines[i].raw.slice(a,b+1).join(' ').replace(/^[^а-яёa-z0-9]+|[^а-яёa-z0-9]+$/gi,'');
+    return a===0&&!/^[А-ЯЁ]{2}/.test(w)?w.charAt(0).toLowerCase()+w.slice(1):w;
+  }
+  function paint(i){lines[i].btn.forEach(function(b,n){if(!b)return;
+    b.setAttribute('aria-pressed',String(!!cur&&cur.i===i&&n>=cur.a&&n<=cur.b));
+    b.classList.toggle('kept',R.picks.some(function(p){return p.i===i&&n>=p.a&&n<=p.b}))})}
+  function look(i,a,b){
+    var old=cur;stopSound();
+    cur=old&&old.i===i&&a===b&&a>=old.a&&a<=old.b?null:{i:i,a:a,b:b};
+    if(old){boxes[old.i].replaceChildren();paint(old.i)}
+    if(!cur)return;
+    paint(i);
+    var me=cur,w=phrase(i,a,b),s=segs[i],key=w+'|'+s,id='R-'+norm(w),known=knownWord(w),err='';
+    function find(){err='';draw();lookUp(w,s.slice(0,1000)).then(function(m){means[key]=m},function(e){err=e.message}).then(function(){if(g===gen&&cur===me)draw()})}
+    function draw(){
+      var m=means[key],out=h('div',{class:'out',role:'status'}),kept=R.picks.some(function(p){return p.id===id}),waiting=S.out.some(function(e){return e.k==='read'&&e.id===id});
+      function msg(t,cls){out.textContent=t;out.className='out '+(cls||'')}
+      boxes[i].replaceChildren(h('div',{class:'pick'},h('p',{class:'ru',lang:'ru',text:w}),
+        h('p',{role:'status',class:err?'bad':'',text:m?m.mean:err||'뜻을 찾고 있어요.'}),
+        known&&h('p',{class:'sub',text:(known.card?'단어 카드에 있어요: ':'배운 문장에 나왔어요: ')+known.base+' — '+known.mean}),
+        m&&m.ko&&h('details',{},h('summary',{text:'문장 뜻 보기'}),h('p',{text:m.ko})),
+        h('div',{class:'row',style:'margin-bottom:8px'},btn('듣기',function(){speak(w,1,msg)}),btn('문장 듣기',function(){speak(s,1,msg)}),err&&btn('뜻 다시 찾기',find)),out,
+        h('div',{class:'row',style:'margin-bottom:8px'},a>0&&btn('← 앞 단어와 묶기',function(){look(i,a-1,b)}),b<lines[i].raw.length-1&&btn('뒤 단어와 묶기 →',function(){look(i,a,b+1)})),
+        kept&&!waiting?h('p',{class:'sub',text:'학습 시트에 담았어요.'}):
+        kept?btn('담은 것 빼기',function(){R.picks=R.picks.filter(function(p){return p.id!==id});S.out=S.out.filter(function(e){return !(e.k==='read'&&e.id===id)});save();paintAll();draw()},'wide'):
+        (m||err)&&btn(known&&known.card?'오늘 카드에 넣기':'공부할 단어로 담기',function(){R.picks.push({i:i,a:a,b:b,id:id});
+          note('read',id,{word:w,mean:m?m.mean:'',ex:s.slice(0,400),exKo:m?m.ko.slice(0,400):'',base:known?known.base:''});save();paintAll();draw()},'main wide')));
+    }
+    if(means[key])draw();else find();
+  }
+  function paintAll(){lines.forEach(function(x,i){paint(i)})}
+  var body=segs.map(function(s,i){
+    var p=h('p',{class:'ru',lang:'ru',style:'margin-bottom:12px'}),raw=s.split(' '),L={raw:raw,btn:[]};
+    raw.forEach(function(w,n){var b=/[а-яё]/i.test(w)?h('button',{type:'button',class:'w','aria-pressed':'false',onclick:function(){look(i,n,n)},text:w}):null;
+      L.btn.push(b);if(n)p.append(' ');p.append(b||w)});
+    lines.push(L);boxes.push(h('div'));return [p,boxes[i]];
+  });
+  show(top('글 읽기'),h('section',{},h('h1',{text:'글 읽기'}),h('p',{class:'sub',text:'모르는 단어를 누르세요. 밑줄은 담은 단어예요.'}),...body.reduce(function(a,x){return a.concat(x)},[])),
+    h('div',{class:'row',style:'margin-top:14px'},btn('새 글 읽기',function(){S.read=null;save();viewRead()},'wide')),
+    h('p',{class:'sub',text:'뜻은 구글 번역이 찾아요. 시트에는 담은 단어와 그 단어가 든 문장만 저장돼요.'}));
+  paintAll();
+}
+function viewPaste(){
+  var area=h('textarea',{id:'t',rows:'8',lang:'ru'}),out=h('p',{role:'status'});
+  function say(t){out.textContent=t;out.className='bad'}
+  function open(){
+    var x=area.value.trim();
+    if(!/[а-яё]/i.test(x)){say('러시아어 글을 붙여 넣어 주세요.');return}
+    if(x.length>readMax){say('한 번에 '+readMax+'자까지 볼 수 있어요. 지금은 '+x.length+'자예요. 나누어 넣어 주세요.');return}
+    S.read={text:x,picks:[]};save();viewRead();
+  }
+  show(top('글 읽기'),h('section',{},h('h1',{text:'글 읽기'}),
+    h('p',{class:'sub',text:'문제집이나 안내문은 구글 렌즈로 찍어 글자를 복사하고, 메신저는 메시지를 복사해 오세요.'}),
+    btn('복사한 글 붙여 넣기',function(){
+      if(!navigator.clipboard||!navigator.clipboard.readText){say('아래 칸을 길게 눌러 붙여 넣어 주세요.');return}
+      navigator.clipboard.readText().then(function(x){area.value=x;open()},function(){say('브라우저가 막았어요. 아래 칸을 길게 눌러 붙여 넣어 주세요.')})},'main wide'),
+    h('label',{for:'t',style:'margin-top:16px',text:'직접 넣기'}),area,btn('글 펼치기',open,'wide'),out));
+}
+
 /* ── 녹음 모으기 ── */
 var wavUrl=null;
 function viewTakes(){
@@ -750,7 +842,7 @@ function viewTakes(){
 /* ── 화면 이동 ── */
 function render(){
   gen++;stopSound();stopMic();player=null;
-  ({'#cards':startCards,'#say':startSay,'#known':viewKnown,'#takes':viewTakes,'#link':viewLink}[location.hash]||viewHome)();
+  ({'#cards':startCards,'#say':startSay,'#known':viewKnown,'#read':viewRead,'#takes':viewTakes,'#link':viewLink}[location.hash]||viewHome)();
   if(!location.hash)syncHome();
 }
 window.addEventListener('hashchange',function(){entered=true;render()});
