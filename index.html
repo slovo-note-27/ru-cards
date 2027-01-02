@@ -56,6 +56,7 @@ details{margin:0 0 12px}summary{cursor:pointer;min-height:44px;display:flex;alig
 label{display:block;margin:8px 0 4px;font-weight:600}input,textarea{font:inherit;color:inherit;background:var(--bg);width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--sub);border-radius:8px;margin-bottom:12px}
 mark{background:none;color:var(--warn);font-weight:700;text-decoration:underline}
 textarea{resize:vertical;line-height:1.5}.w:disabled{opacity:1}.odd,.odd .st{color:var(--warn);border-color:var(--warn);font-weight:600}.w.kept{border-bottom:3px solid var(--main);border-radius:0}
+.sent{min-height:32px;padding:2px 10px;margin-left:8px;font:14px/1.4 system-ui,"Noto Sans KR",sans-serif;color:var(--sub);vertical-align:middle}.hard{border-left:4px solid var(--warn);padding-left:10px}
 </style>
 </head>
 <body>
@@ -379,7 +380,7 @@ function sync(){
     var wait={};S.out.forEach(function(e){wait[e.id]=1});
     d.cards.forEach(function(c){if(!wait[c.id])S.prog[c.id]=c.p;delete c.p});
     if(d.v>=3){var on={},pr={};d.says.forEach(function(x){var p=wait[x.id]?S.sayProg[x.id]:x.p;if(x.on)on[x.id]=1;if(p)pr[x.id]=p});S.sayOn=on;S.sayProg=pr}
-    S.sheet={cards:d.cards,says:d.says,v:d.v||1,ask:d.ask||0,reads:d.reads||0,mine:d.mine||[],memos:d.memos||[],at:Date.now()};useData();save();return true;
+    S.sheet={cards:d.cards,says:d.says,v:d.v||1,ask:d.ask||0,reads:d.reads||0,mine:d.mine||[],memos:d.memos||[],texts:d.texts||[],at:Date.now()};useData();save();return true;
   }).catch(function(){linkErr=ERR.net;return false}).then(function(ok){busy=false;return ok});
 }
 function syncHome(){sync().then(function(ok){if(!location.hash&&LINK){var y=window.scrollY;viewHome();window.scrollTo(0,y)}return ok})}
@@ -540,8 +541,8 @@ function viewHome(){
       addBox(),
       known>0&&h('p',{style:'margin:12px 0 0'},btn('외운 문장 '+known+'개',function(){go('known')}))),
     canRead()&&h('section',{},h('h2',{text:'3. 글 읽기'}),
-      h('p',{class:'sub',text:'문제집, 안내문, 메신저 글을 붙여 넣고 모르는 단어를 누르세요.'+(S.sheet.reads?' 설명을 기다리는 단어가 '+S.sheet.reads+'개 있어요.':'')}),
-      btn(S.read&&S.read.text?'읽던 글 이어 보기':'글 붙여 넣기',function(){go('read')},'wide')),
+      h('p',{class:'sub',text:(S.sheet.texts&&S.sheet.texts.length?'토르플 지문을 골라 읽거나 다른 글을 붙여 넣으세요. 모르는 단어와 문장을 담을 수 있어요.':'문제집, 안내문, 메신저 글을 붙여 넣고 모르는 단어를 누르세요.')+(S.sheet.reads?' 설명을 기다리는 단어가 '+S.sheet.reads+'개 있어요.':'')}),
+      btn(S.read&&(S.read.text||S.read.id)?'읽던 글 이어 보기':S.sheet.texts&&S.sheet.texts.length?'글 고르기':'글 붙여 넣기',function(){go('read')},'wide')),
     canTalk()&&h('section',{},h('h2',{text:'4. 번역'}),
       h('p',{class:'sub',text:'하고 싶은 말을 러시아어로 옮기거나, 내가 쓴 러시아어를 확인하세요. 담은 문장은 따라 말하기에 나와요.'}),
       btn('번역하기',function(){go('talk')},'wide')),
@@ -796,17 +797,61 @@ function lookUp(w,s){
   return fetch(LINK.url,{method:'POST',body:JSON.stringify({key:LINK.key,look:{w:w,s:s}})}).then(function(r){return r.json()},function(){throw new Error(ERR.net)})
     .then(function(d){if(!d.ok)throw new Error(d.error==='server'?'뜻을 찾지 못했어요.':ERR[d.error]||ERR.server);return {mean:d.mean,ko:d.ko}});
 }
+/* 시트의 '지문' 탭에 있는 글은 한 번 열면 폰에 남고, 담은 단어 표시는 글마다 따로 남는다 */
+function openRead(){
+  var r=S.read;if(!r)return null;if(!r.id)return r.text?r:null;
+  var t=(S.sheet.texts||[]).filter(function(x){return x.id===r.id})[0],c=(S.texts||{})[r.id];
+  if(!t)return null;
+  S.kept=S.kept||{};
+  return {id:t.id,title:t.title,text:c&&c.len===t.len?c.text:'',picks:S.kept[t.id]||(S.kept[t.id]=[])};
+}
+function loadText(id){
+  var g=gen,out=h('p',{role:'status',text:'글을 가져오고 있어요.'}),box=h('div');
+  show(top('글 읽기'),h('section',{},h('h1',{text:'글 읽기'}),out,box));
+  ask({text:id}).then(function(d){S.texts=S.texts||{};S.texts[id]={text:d.text,len:d.len};
+    S.sheet.texts.forEach(function(t){if(t.id===id)t.len=d.len});save();if(g===gen)viewRead()})
+    .catch(function(e){if(g!==gen)return;out.textContent='글을 가져오지 못했어요. '+(e.message===ERR.net?ERR.net:'');out.className='bad';
+      box.append(h('div',{class:'row'},btn('다시 가져오기',function(){loadText(id)}),btn('다른 글 고르기',leaveRead)))});
+}
+function leaveRead(){S.read=null;save();viewRead()}
+/* 문장마다 늘 같은 번호. 답변이 오면 그 문장 아래에 보인다 */
+function sentId(R,s){var n=7;for(var i=0;i<s.length;i++)n=(n*31+s.charCodeAt(i))>>>0;return (R.id||'글')+'-'+n.toString(36)}
 function viewRead(){
   if(!canRead()){show(top('글 읽기'),h('section',{},h('h1',{text:'글 읽기'}),h('p',{class:'sub',text:'학습 시트와 연결한 뒤에 쓸 수 있어요.'})));return}
-  if(!S.read||!S.read.text){viewPaste();return}
-  var R=S.read,segs=segments(R.text),cur=null,boxes=[],lines=[],g=gen;
+  var R=openRead();if(!R){viewPaste();return}
+  if(!R.text){loadText(R.id);return}
+  var segs=segments(R.text),cur=null,boxes=[],lines=[],g=gen;
   function phrase(i,a,b){
     var w=lines[i].raw.slice(a,b+1).join(' ').replace(/^[^а-яёa-z0-9]+|[^а-яёa-z0-9]+$/gi,'');
     return a===0&&!/^[А-ЯЁ]{2}/.test(w)?w.charAt(0).toLowerCase()+w.slice(1):w;
   }
   function paint(i){lines[i].btn.forEach(function(b,n){if(!b)return;
     b.setAttribute('aria-pressed',String(!!cur&&cur.i===i&&n>=cur.a&&n<=cur.b));
-    b.classList.toggle('kept',R.picks.some(function(p){return p.i===i&&n>=p.a&&n<=p.b}))})}
+    b.classList.toggle('kept',R.picks.some(function(p){return p.i===i&&n>=p.a&&n<=p.b}))});
+    if(lines[i].sent){var has=asked(i).length>0;lines[i].p.classList.toggle('hard',has);lines[i].sent.setAttribute('aria-pressed',String(!!cur&&cur.i===i&&!!cur.sent))}}
+  function asked(i){var id=sentId(R,segs[i]);return waitMemo(id).concat(S.sheet.memos.filter(function(m){return m.id===id}))}
+  /* 해석이 안 되는 문장: 시트의 '메모' 탭에 질문으로 남고, 설명이 달리면 여기와 메모 화면에 보인다 */
+  function sentence(i){
+    var old=cur;stopSound();
+    cur=old&&old.i===i&&old.sent?null:{i:i,sent:true};
+    if(old){boxes[old.i].replaceChildren();paint(old.i)}
+    if(!cur)return;
+    paint(i);
+    var me=cur,s=segs[i],id=sentId(R,s),key='|'+s,err='';
+    function find(){err='';draw();lookUp('',s.slice(0,1000)).then(function(m){means[key]=m},function(e){err=e.message}).then(function(){if(g===gen&&cur===me){var d=boxes[i].querySelector('details');draw(d&&d.open)}})}
+    function draw(open){
+      var m=means[key],out=h('div',{class:'out',role:'status'}),list=asked(i),sent=list.filter(function(x){return x.k!=='memo'}).length;
+      var before=boxes[i].querySelector('textarea'),area=h('textarea',{id:'hard',rows:'2',maxlength:'500'});area.value=before?before.value:'';
+      function msg(t,cls){out.textContent=t;out.className='out '+(cls||'')}
+      boxes[i].replaceChildren(h('div',{class:'pick'},
+        h('div',{class:'row',style:'margin-bottom:8px'},btn('문장 듣기',function(){speak(s,1,msg)}),btn('천천히 듣기',function(){speak(s,0.7,msg)})),out,
+        h('details',{open:!!open},h('summary',{text:'문장 뜻 보기'}),h('p',{class:err?'bad':'',text:m?m.ko:err||'뜻을 찾고 있어요.'}),err&&btn('뜻 다시 찾기',find)),
+        ...list.map(function(x){return memoItem(x,false,function(){paintAll();draw()})}),
+        !list.length&&h('label',{for:'hard',text:'어디가 막혔나요? (안 써도 돼요)'}),!list.length&&area,
+        !list.length&&btn('해석이 안 되는 문장으로 담기',function(){note('memo',id,{of:'read',ask:1,text:'해석이 안 돼요.'+(area.value.trim()?' '+area.value.trim():''),label:s.slice(0,1000)});save();paintAll();draw()},'main wide')));
+    }
+    if(means[key])draw();else find();
+  }
   function look(i,a,b){
     var old=cur;stopSound();
     cur=old&&old.i===i&&a===b&&a>=old.a&&a<=old.b?null:{i:i,a:a,b:b};
@@ -825,7 +870,7 @@ function viewRead(){
         h('div',{class:'row',style:'margin-bottom:8px'},btn('듣기',function(){speak(w,1,msg)}),btn('문장 듣기',function(){speak(s,1,msg)}),err&&btn('뜻 다시 찾기',find)),out,
         h('div',{class:'row',style:'margin-bottom:8px'},a>0&&btn('← 앞 단어와 묶기',function(){look(i,a-1,b)}),b<lines[i].raw.length-1&&btn('뒤 단어와 묶기 →',function(){look(i,a,b+1)})),
         kept&&!waiting?h('p',{class:'sub',text:'학습 시트에 담았어요.'}):
-        kept?btn('담은 것 빼기',function(){R.picks=R.picks.filter(function(p){return p.id!==id});S.out=S.out.filter(function(e){return !(e.k==='read'&&e.id===id)});save();paintAll();draw()},'wide'):
+        kept?btn('담은 것 빼기',function(){for(var n=R.picks.length;n--;)if(R.picks[n].id===id)R.picks.splice(n,1);S.out=S.out.filter(function(e){return !(e.k==='read'&&e.id===id)});save();paintAll();draw()},'wide'):
         (m||err)&&btn(known&&known.card?'오늘 카드에 넣기':'공부할 단어로 담기',function(){R.picks.push({i:i,a:a,b:b,id:id});
           note('read',id,{word:w,mean:m?m.mean:'',ex:s.slice(0,400),exKo:m?m.ko.slice(0,400):'',base:known?known.base:''});save();paintAll();draw()},'main wide')));
     }
@@ -836,11 +881,12 @@ function viewRead(){
     var p=h('p',{class:'ru',lang:'ru',style:'margin-bottom:12px'}),raw=s.split(' '),L={raw:raw,btn:[]};
     raw.forEach(function(w,n){var b=/[а-яё]/i.test(w)?h('button',{type:'button',class:'w','aria-pressed':'false',onclick:function(){look(i,n,n)},text:w}):null;
       L.btn.push(b);if(n)p.append(' ');p.append(b||w)});
+    L.p=p;if(canMemo()&&L.btn.filter(Boolean).length>1){L.sent=h('button',{type:'button',class:'sent','aria-pressed':'false',onclick:function(){sentence(i)},text:'문장'});p.append(' ',L.sent)}
     lines.push(L);boxes.push(h('div'));return [p,boxes[i]];
   });
-  show(top('글 읽기'),h('section',{},h('h1',{text:'글 읽기'}),h('p',{class:'sub',text:'모르는 단어를 누르세요. 밑줄은 담은 단어예요.'}),...body.reduce(function(a,x){return a.concat(x)},[])),
-    h('div',{class:'row',style:'margin-top:14px'},btn('새 글 읽기',function(){S.read=null;save();viewRead()},'wide')),
-    h('p',{class:'sub',text:'뜻은 구글 번역이 찾아요. 시트에는 담은 단어와 그 단어가 든 문장만 저장돼요.'}));
+  show(top('글 읽기'),h('section',{},h('h1',{text:R.title||'글 읽기'}),h('p',{class:'sub',text:'모르는 단어를 누르세요. 해석이 안 되는 문장은 끝에 있는 ‘문장’을 누르세요. 밑줄은 담은 단어, 왼쪽 줄은 담은 문장이에요.'}),...body.reduce(function(a,x){return a.concat(x)},[])),
+    h('div',{class:'row',style:'margin-top:14px'},btn(R.id?'다른 글 고르기':'새 글 읽기',leaveRead,'wide')),
+    h('p',{class:'sub',text:'뜻은 구글 번역이 찾아요. 시트에는 담은 단어와 문장만 저장돼요.'}));
   paintAll();
 }
 function viewPaste(){
@@ -852,7 +898,11 @@ function viewPaste(){
     if(x.length>readMax){say('한 번에 '+readMax+'자까지 볼 수 있어요. 지금은 '+x.length+'자예요. 나누어 넣어 주세요.');return}
     S.read={text:x,picks:[]};save();viewRead();
   }
-  show(top('글 읽기'),h('section',{},h('h1',{text:'글 읽기'}),
+  var list=S.sheet.texts||[];
+  show(top('글 읽기'),list.length>0&&h('section',{},h('h1',{text:'읽을 글'}),h('p',{class:'sub',text:'담은 단어와 문장 표시는 글마다 남아 있어요.'}),
+    h('div',{class:'grades'},...list.map(function(t){var n=((S.kept||{})[t.id]||[]).length,m=waitMemo().concat(S.sheet.memos).filter(function(x){return x.id.indexOf(t.id+'-')===0}).length;
+      var b=btn(t.title,function(){S.read={id:t.id};save();viewRead()});b.append(h('small',{text:n||m?'단어 '+n+' · 문장 '+m:''}));return b}))),
+    h('section',{},h(list.length?'h2':'h1',{text:list.length?'다른 글 붙여 넣기':'글 읽기'}),
     h('p',{class:'sub',text:'문제집이나 안내문은 구글 렌즈로 찍어 글자를 복사하고, 메신저는 메시지를 복사해 오세요.'}),
     btn('복사한 글 붙여 넣기',function(){
       if(!navigator.clipboard||!navigator.clipboard.readText){say('아래 칸을 길게 눌러 붙여 넣어 주세요.');return}
